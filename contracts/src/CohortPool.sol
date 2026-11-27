@@ -10,9 +10,19 @@ import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 import {SignatureChecker} from "@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol";
 import {ICohortPool} from "./interfaces/ICohortPool.sol";
 import {IEligibilityRegistry} from "./interfaces/IEligibilityRegistry.sol";
+import {Nonces} from "@openzeppelin/contracts/utils/Nonces.sol";
+import {Waterfall} from "./libraries/Waterfall.sol";
 import {PoolToken} from "./PoolToken.sol";
 
-contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712 {
+/// @title Fixed-term cohort escrow and entitlement distribution
+/// @dev Escrow references: Legion-Team/legion-protocol-contracts, LegionCapitalRaise.sol (314e40a),
+///      and OpenZeppelin/openzeppelin-contracts, RefundableCrowdsale.sol (8378289), both MIT.
+///      Lock-in is exact-cap, tiered and irreversible. Checkpoints follow curvefi/multi-rewards,
+///      contracts/MultiRewards.sol (99995f9, MIT): funded classes replace time-based rewards.
+///      Pauses reference lidofinance/gate-seals, contracts/GateSeal.vy (0409a59, MIT), with
+///      independent per-action budgets and ratification. ERC-7943 views/events are a subset.
+///      OZ imports above are unmodified v5.6.1 (5fd1781, MIT). Reference patterns are not an audit.
+contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712, Nonces {
     using SafeERC20 for IERC20;
     uint256 private constant WAD = 1e18;
     bytes32 public constant OPERATOR_ROLE = keccak256("OPERATOR_ROLE");
@@ -39,9 +49,9 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712 {
         uint256 accepted;
         bool minted;
         uint256 claimed;
-        uint256 accrued;
+        uint256 entitlements;
         uint256 fraction;
-        uint256[3] checkpoint;
+        uint256[3] entitlementPerTokenPaid;
     }
     mapping(address => Wallet) private wallets;
 
@@ -81,7 +91,7 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712 {
     }
     mapping(uint256 => Recovery) private recoveries;
     mapping(address => uint256) private pending;
-    mapping(address => uint256) public recoveryNonces;
+
     uint256 private recoveryCount;
 
     constructor(Config memory c, Roles memory r) EIP712("WebWing CohortPool", "1") {
@@ -125,6 +135,11 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712 {
                 )
             );
         }
+    }
+
+    /// @notice Next recovery proposal nonce, retained for existing clients.
+    function recoveryNonces(address account) external view returns (uint256) {
+        return nonces(account);
     }
 
     function _expect(Stage expected) private view {
@@ -219,6 +234,7 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712 {
         }
     }
 
+    /// @dev Unlike StakingRewards, carry the fractional base unit across updates so claim timing cannot lose value.
     function _earned(uint256 units, uint256 delta, uint256 fraction)
         private
         pure
@@ -234,11 +250,11 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712 {
     function claimable(address h) public view returns (uint256 value) {
         Wallet storage w = wallets[h];
         uint256 remainder = w.fraction;
-        value = w.accrued;
+        value = w.entitlements;
         for (uint8 i; i < 3; ++i) {
             uint256 units = _balance(h, i);
             uint256 rate = entitlementPerToken(i);
-            (uint256 gain, uint256 next) = _earned(units, rate - w.checkpoint[i], remainder);
+            (uint256 gain, uint256 next) = _earned(units, rate - w.entitlementPerTokenPaid[i], remainder);
             value += gain;
             remainder = next;
             if (!w.minted && w.accepted != 0 && tierOf(w.accepted) == i) {
@@ -314,13 +330,18 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712 {
         emit SettlementFailedAt(uint64(block.timestamp), pool.funded[1]);
     }
 
-    function _settle(address h, uint8 i) private {
+    modifier updateEntitlement(address account) {
+        for (uint8 cls; cls < 3; ++cls) _updateEntitlement(account, cls);
+        _;
+    }
+
+    function _updateEntitlement(address h, uint8 i) private {
         Wallet storage w = wallets[h];
         uint256 rate = entitlementPerToken(i);
-        (uint256 gain, uint256 fraction) = _earned(_balance(h, i), rate - w.checkpoint[i], w.fraction);
-        w.checkpoint[i] = rate;
+        (uint256 gain, uint256 fraction) = _earned(_balance(h, i), rate - w.entitlementPerTokenPaid[i], w.fraction);
+        w.entitlementPerTokenPaid[i] = rate;
         w.fraction = fraction;
-        w.accrued += gain;
+        w.entitlements += gain;
         settledUnclaimed += gain;
     }
 
@@ -328,11 +349,15 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712 {
         Wallet storage w = wallets[h];
         uint256 amount = w.accepted;
         if (w.minted || amount == 0) return;
+        _mintAccepted(h, amount);
+    }
+
+    function _mintAccepted(address h, uint256 amount) private updateEntitlement(h) {
+        Wallet storage w = wallets[h];
         uint8 i = tierOf(amount);
-        _settle(h, i);
         // Unminted subscription units participated from the start of a failed settlement.
-        (uint256 gain, uint256 fraction) = _earned(amount, w.checkpoint[i], w.fraction);
-        w.accrued += gain;
+        (uint256 gain, uint256 fraction) = _earned(amount, w.entitlementPerTokenPaid[i], w.fraction);
+        w.entitlements += gain;
         settledUnclaimed += gain;
         w.fraction = fraction;
         w.minted = true;
@@ -417,14 +442,9 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712 {
         _requirePaymentStage();
         if (amount == 0) revert ZeroAmount();
         credited = _receiveCash(amount);
-        uint256 left = credited;
-        uint256 costs;
-        for (uint8 t; t < 4 && left != 0; ++t) {
-            uint256 portion = Math.min(left, pool.owed[t] - pool.funded[t]);
-            pool.funded[t] += portion;
-            left -= portion;
-            if (t == 0) costs = portion;
-        }
+        (uint256[4] memory funded, uint256 left) = Waterfall.pay(pool.owed, pool.funded, credited);
+        uint256 costs = funded[0] - pool.funded[0];
+        pool.funded = funded;
         pool.surplus += left;
         holderReserve += credited - left - costs;
         if (costs != 0) withdrawableCosts[costRecipient] += costs;
@@ -478,11 +498,14 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712 {
         _open(Action.Claim);
         _available(msg.sender);
         _mintHolder(msg.sender);
+        return _claimUpdated();
+    }
+
+    function _claimUpdated() private updateEntitlement(msg.sender) returns (uint256 paid) {
         bool burn = resolved || pool.funded[1] == pool.owed[1] && pool.funded[2] == pool.owed[2]
             && pool.funded[3] == pool.owed[3];
         uint256 burned;
         for (uint8 i; i < 3; ++i) {
-            _settle(msg.sender, i);
             uint256 units = _balance(msg.sender, i);
             if (burn && units != 0) {
                 burned += units;
@@ -491,9 +514,9 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712 {
             }
         }
         Wallet storage w = wallets[msg.sender];
-        paid = w.accrued;
+        paid = w.entitlements;
         if (paid == 0 && burned == 0) revert NothingToClaim();
-        w.accrued = 0;
+        w.entitlements = 0;
         w.claimed += paid;
         settledUnclaimed -= paid;
         holderReserve -= paid;
@@ -514,21 +537,49 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712 {
         uint8 cls;
         while (cls < 3 && pool.tokens[cls] != msg.sender) ++cls;
         if (cls == 3) revert OnlyPoolToken();
-        _open(Action.Transfer);
-        _available(from);
-        _available(to);
-        _validTarget(to);
-        if (_live(to) && recoveries[pending[to]].newWallet == to) revert InvalidRecipient(to);
-        _settle(from, cls);
-        if (to != from) _settle(to, cls);
+        _checkTransfer(from, to);
+        _updateTransferAccounts(from, to);
+    }
+
+    function _updateTransferAccounts(address from, address to) private updateEntitlement(from) {
+        if (to != from) {
+            for (uint8 i; i < 3; ++i) _updateEntitlement(to, i);
+        }
+    }
+
+    function _invalidTarget(address to) private view returns (bool) {
+        return
+            to == address(this) || to == address(0) || to == pool.tokens[0] || to == pool.tokens[1]
+                || to == pool.tokens[2];
     }
 
     function _validTarget(address to) private view {
-        if (
-            to == address(this) || to == address(0) || to == pool.tokens[0] || to == pool.tokens[1]
-                || to == pool.tokens[2]
-        ) revert InvalidRecipient(to);
+        if (_invalidTarget(to)) revert InvalidRecipient(to);
         if (!registry.isEligible(to)) revert NotEligible(to);
+    }
+
+    // Return the first hook failure so the preflight and reverting transfer cannot drift.
+    function _transferRestriction(address from, address to) private view returns (bytes4) {
+        if (isPaused(Action.Transfer)) return ActionPaused.selector;
+        if (_frozen(from) || _frozen(to)) return WalletFrozen.selector;
+        if (_invalidTarget(to)) return InvalidRecipient.selector;
+        if (!registry.isEligible(to)) return NotEligible.selector;
+        if (_live(to) && recoveries[pending[to]].newWallet == to) return InvalidRecipient.selector;
+        return bytes4(0);
+    }
+
+    /// @inheritdoc ICohortPool
+    function canTransfer(address from, address to) external view returns (bool) {
+        return from != address(0) && _transferRestriction(from, to) == bytes4(0);
+    }
+
+    function _checkTransfer(address from, address to) private view {
+        bytes4 reason = _transferRestriction(from, to);
+        if (reason == bytes4(0)) return;
+        if (reason == ActionPaused.selector) revert ActionPaused(Action.Transfer);
+        if (reason == WalletFrozen.selector) revert WalletFrozen(_frozen(from) ? from : to);
+        if (reason == NotEligible.selector) revert NotEligible(to);
+        revert InvalidRecipient(to);
     }
 
     /// @inheritdoc ICohortPool
@@ -609,8 +660,7 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712 {
         _validTarget(newWallet);
         _requireEmpty(newWallet);
         id = ++recoveryCount;
-        recoveries[id] =
-            Recovery(oldWallet, newWallet, uint64(block.timestamp + 7 days), 0, recoveryNonces[oldWallet]++);
+        recoveries[id] = Recovery(oldWallet, newWallet, uint64(block.timestamp + 7 days), 0, _useNonce(oldWallet));
         pending[oldWallet] = id;
         pending[newWallet] = id;
         emit RecoveryProposed(id, oldWallet, newWallet);
@@ -618,7 +668,7 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712 {
 
     function _requireEmpty(address h) private view {
         Wallet storage w = wallets[h];
-        if (w.accepted != 0 || w.minted || w.accrued != 0 || w.fraction != 0 || w.claimed != 0) {
+        if (w.accepted != 0 || w.minted || w.entitlements != 0 || w.fraction != 0 || w.claimed != 0) {
             revert RecoveryTargetNotEmpty(h);
         }
         for (uint8 i; i < 3; ++i) if (_balance(h, i) != 0) revert RecoveryTargetNotEmpty(h);
@@ -651,6 +701,7 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712 {
         if (!SignatureChecker.isValidSignatureNow(r.newWallet, digest, signature)) revert InvalidSignature();
         r.expires += 23 days; // Approved proposals expire 30 days after creation.
         r.executable = uint64(block.timestamp + 48 hours);
+        emit Frozen(r.oldWallet, true);
         emit RecoveryApproved(id, r.executable);
     }
 
@@ -659,6 +710,7 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712 {
         if (!hasRole(GUARDIAN_ROLE, msg.sender)) _checkRole(RECOVERY_ADMIN_ROLE);
         Recovery memory r = _proposal(id);
         _clearRecovery(id, r);
+        if (r.executable != 0) emit Frozen(r.oldWallet, false);
         emit RecoveryCancelled(id);
     }
 
@@ -670,16 +722,18 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712 {
         address to = r.newWallet;
         _validTarget(to);
         _requireEmpty(to);
-        for (uint8 i; i < 3; ++i) {
-            _settle(from, i);
-        }
-        wallets[to] = wallets[from];
-        delete wallets[from];
+        _moveWallet(from, to);
         _clearRecovery(id, r);
         for (uint8 i; i < 3; ++i) {
             uint256 units = _balance(from, i);
             if (units != 0) PoolToken(pool.tokens[i]).recoveryTransfer(from, to, units);
         }
+        emit Frozen(from, false);
         emit WalletRecovered(id, from, to);
+    }
+
+    function _moveWallet(address from, address to) private updateEntitlement(from) {
+        wallets[to] = wallets[from];
+        delete wallets[from];
     }
 }

@@ -1,10 +1,29 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
+import {Waterfall} from "../../src/libraries/Waterfall.sol";
 import {PoolFixture} from "../invariant/PoolFixture.sol";
 import {ICohortPool as I} from "../../src/interfaces/ICohortPool.sol";
 
 contract WaterfallFuzz is PoolFixture {
+    function testFuzz_waterfallReference(uint96[4] memory limits, uint96[4] memory prior, uint256 amount) public pure {
+        uint256[4] memory owed;
+        uint256[4] memory funded;
+        uint256[4] memory expected;
+        uint256 cumulativeRoom;
+        for (uint256 i; i < 4; ++i) {
+            owed[i] = limits[i];
+            funded[i] = uint256(prior[i]) % (owed[i] + 1);
+            uint256 room = owed[i] - funded[i];
+            uint256 available = amount > cumulativeRoom ? amount - cumulativeRoom : 0;
+            expected[i] = funded[i] + (available < room ? available : room);
+            cumulativeRoom += room;
+        }
+        (uint256[4] memory actual, uint256 surplus) = Waterfall.pay(owed, funded, amount);
+        for (uint256 i; i < 4; ++i) assertEq(actual[i], expected[i]);
+        assertEq(surplus, amount > cumulativeRoom ? amount - cumulativeRoom : 0);
+    }
+
     function testFuzz_claimTiming(uint96[5] memory raw, uint256 order) public {
         mature();
         uint256 start = vm.snapshotState();

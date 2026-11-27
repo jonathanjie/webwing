@@ -3,6 +3,7 @@ pragma solidity 0.8.28;
 import {PoolTestBase} from "./Base.t.sol";
 import {ICohortPool as I} from "../../src/interfaces/ICohortPool.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {IPoolToken} from "../../src/interfaces/IPoolToken.sol";
 import {Wallet1271} from "../mocks/Wallet1271.sol";
 
 contract WalletRecoveryTest is PoolTestBase {
@@ -63,6 +64,49 @@ contract WalletRecoveryTest is PoolTestBase {
         pool.executeRecovery(id);
     }
 
+    function assertTransfer(IPoolToken kite, address to, bool allowed) private {
+        assertEq(kite.canTransfer(alice, to, 1), allowed);
+        vm.prank(alice);
+        (bool success,) = address(kite).call(abi.encodeCall(IERC20.transfer, (to, 1)));
+        assertEq(success, allowed);
+    }
+
+    function testComplianceViewsMatchTransfer() public {
+        lockIn();
+        mintAll();
+        IPoolToken kite = IPoolToken(pool.token(0));
+        assertEq(registry.canTransact(bob), true);
+        assertEq(registry.canTransact(mallory), false);
+        assertTransfer(kite, bob, true);
+        assertTransfer(kite, mallory, false);
+        assertTransfer(kite, address(pool), false);
+        assertTransfer(kite, pool.token(2), false);
+        vm.prank(roles.guardian);
+        pool.pause(I.Action.Transfer);
+        assertTransfer(kite, bob, false);
+        vm.prank(roles.guardian);
+        pool.unpause(I.Action.Transfer);
+        address target = vm.addr(KEY);
+        uint256 id = propose(target);
+        assertTransfer(kite, target, false);
+        approve(id, target);
+        assertTransfer(kite, bob, false);
+    }
+
+    function testRecoveryComplianceEvents() public {
+        lockIn();
+        mintAll();
+        address target = vm.addr(KEY);
+        uint256 id = propose(target);
+        vm.expectEmit(true, false, false, true, address(pool));
+        emit I.Frozen(alice, true);
+        approve(id, target);
+        vm.warp(block.timestamp + 48 hours);
+        vm.expectEmit(true, true, false, true, pool.token(0));
+        emit IPoolToken.ForcedTransfer(alice, target, 5_000e6);
+        pool.executeRecovery(id);
+    }
+
     function testEOARecovery() public {
         checkRecovery(vm.addr(KEY));
     }
@@ -77,6 +121,8 @@ contract WalletRecoveryTest is PoolTestBase {
         address target = vm.addr(KEY);
         uint256 id = propose(target);
         approve(id, target);
+        vm.expectEmit(true, false, false, true, address(pool));
+        emit I.Frozen(alice, false);
         vm.prank(roles.guardian);
         pool.cancelRecovery(id);
         assertFalse(pool.holderInfo(alice).frozen);

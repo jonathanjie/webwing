@@ -121,6 +121,10 @@ interface ICohortPool {
     event RecoveryProposed(uint256 indexed id, address indexed oldWallet, address indexed newWallet);
     event RecoveryApproved(uint256 indexed id, uint64 executableAt);
     event RecoveryCancelled(uint256 indexed id);
+    /// @notice Recovery changed a wallet's freeze state; expiry also lifts a freeze without a transaction.
+    event Frozen(address indexed account, bool frozen);
+    /// @notice Pool compliance checks only; the class token also checks the sender's balance.
+    function canTransfer(address from, address to) external view returns (bool);
     event WalletRecovered(uint256 indexed id, address indexed oldWallet, address indexed newWallet);
     event Resolved(uint64 timestamp);
     event SurplusSwept(address to, uint256 amount);

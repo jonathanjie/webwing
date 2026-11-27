@@ -5,6 +5,9 @@ pragma solidity 0.8.28;
 /// @notice Records which wallets passed the offchain eligibility check and until when. Only a hash reference to
 ///         the offchain record is stored, never personal data. FROZEN INTERFACE: change only through the lead.
 interface IEligibilityRegistry {
+    /// @notice True while this account meets registry eligibility requirements.
+    function canTransact(address account) external view returns (bool);
+
     event EligibilitySet(address indexed wallet, uint64 expiry, bytes32 ref);
 
     error ZeroAddress();

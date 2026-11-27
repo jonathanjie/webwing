@@ -8,6 +8,9 @@ import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IER
 ///         base unit. Holder-to-holder transfers call `ICohortPool.beforeTokenTransfer` before balances change.
 ///         FROZEN INTERFACE: change only through the lead.
 interface IPoolToken is IERC20Metadata {
+    /// @notice True if a direct transfer of amount would meet balance and pool restrictions now.
+    function canTransfer(address from, address to, uint256 amount) external view returns (bool);
+    event ForcedTransfer(address indexed from, address indexed to, uint256 amount);
     error OnlyPool();
 
     /// @notice The CohortPool that deployed this token. Immutable.
