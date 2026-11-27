@@ -23,6 +23,8 @@ abstract contract PoolTestBase is Test {
     address internal dave;
     address internal mallory;
 
+    function sanctionsOracle() internal virtual returns (address) { return address(0); }
+
     function setUp() public virtual {
         vm.warp(1_800_000_000);
         roles = ICohortPool.Roles({
@@ -33,7 +35,7 @@ abstract contract PoolTestBase is Test {
             recoveryApprover: makeAddr("recoveryApprover")
         });
         usdt = new MockUSDT();
-        registry = new EligibilityRegistry(roles.admin, roles.administrator);
+        registry = new EligibilityRegistry(roles.admin, roles.administrator, sanctionsOracle());
         config = ICohortPool.Config({
             usdt: address(usdt), registry: address(registry), cap: CAP, minimum: MIN,
             tierFloors: [MIN, 25_000e6, 100_000e6],
@@ -41,6 +43,7 @@ abstract contract PoolTestBase is Test {
             floorFactor: 1034408043278860046,
             deadline: uint64(block.timestamp + 30 days),
             latestSettlementTime: uint64(block.timestamp + 44 days),
+            confirmationGrace: 30 days,
             maxRecoveryCosts: 10_500e6, settlementRecipient: makeAddr("settlement"),
             reconciliationAddress: makeAddr("reconciliation"),
             tokenNamePrefix: "WebWing SkyWeb Cohort 1", tokenSymbolPrefix: "WWSW1"

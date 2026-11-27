@@ -29,7 +29,7 @@ abstract contract PoolFixture is Test {
             makeAddr("approver")
         );
         cash = new MockUSDT();
-        EligibilityRegistry registry = new EligibilityRegistry(roles.admin, roles.administrator);
+        EligibilityRegistry registry = new EligibilityRegistry(roles.admin, roles.administrator, address(0));
         I.Config memory c;
         c.usdt = address(cash);
         c.registry = address(registry);
@@ -40,6 +40,7 @@ abstract contract PoolFixture is Test {
         c.floorFactor = 1034408043278860046;
         c.deadline = uint64(block.timestamp + 30 days);
         c.latestSettlementTime = c.deadline + 14 days;
+        c.confirmationGrace = 30 days;
         c.maxRecoveryCosts = CAP * 3 / 100;
         c.settlementRecipient = makeAddr("settlement");
         c.reconciliationAddress = makeAddr("reconciliation");

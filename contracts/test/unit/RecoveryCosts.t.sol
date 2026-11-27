@@ -76,4 +76,24 @@ contract RecoveryCostsTest is PoolTestBase {
         assertEq(usdt.balanceOf(recipient), config.maxRecoveryCosts);
         assertEq(pool.poolInfo().funded[1], MIN + 1);
     }
+
+    function testStaleProposalCannotBeApprovedOrFunded() public {
+        maturePool();
+        vm.prank(roles.administrator);
+        pool.proposeRecoveryCosts(MIN, alice);
+        vm.warp(vm.getBlockTimestamp() + 7 days + 1);
+        vm.expectRevert(I.NoPendingRecoveryCosts.selector);
+        vm.prank(roles.authoriser);
+        pool.approveRecoveryCosts();
+        deposit(MIN);
+        assertEq(pool.poolInfo().funded[0], 0);
+        assertEq(pool.poolInfo().funded[1], MIN);
+
+        vm.prank(roles.administrator);
+        pool.proposeRecoveryCosts(MIN, bob);
+        vm.warp(vm.getBlockTimestamp() + 7 days - 1);
+        vm.prank(roles.authoriser);
+        pool.approveRecoveryCosts();
+        assertEq(pool.poolInfo().owed[0], MIN);
+    }
 }

@@ -56,7 +56,7 @@ Complete the steps in order. Keep evidence for each check. Do not accept live ca
 - [ ] Test wallet connection, network switching, approvals, transfers, refunds and claims with wallets on the target chain.
 - [ ] Confirm that the dapp shows live terms and balances, not demo data, and blocks ineligible subscriptions.
 - [ ] Monitor contract events and test alerts for releases, pauses, settlement failures, recovery, payments and role changes.
-- [ ] Alert when all cash is released but the administrator has not confirmed settlement by the latest settlement time. The pool then stays locked in with no time limit until `confirmSettlement()` or `failSettlement()`.
+- [ ] Alert when all cash is released but the administrator has not confirmed settlement by the latest settlement time. Set an additional alert before `latestSettlementTime + confirmationGrace`. Verify the deployed grace with the administrator. Confirm by that boundary; afterward anyone can record the principal-only default.
 - [ ] Approve and rehearse incident procedures for a USDT depeg, blocked wallet, chain outage, missing bank payment and missed bond payment.
 
 ## 7. Go-live and after
@@ -70,3 +70,7 @@ Complete the steps in order. Keep evidence for each check. Do not accept live ca
 ## What code cannot prove
 
 Tests and audits reduce code risk. They do not prove that the EGX Bonds exist, that the offer is lawful or that the investor claim is enforceable. The custodian, counsel and administrator must supply independent evidence. See [white paper, Section 13, Assurance](../whitepaper/WebWing_White_Paper_v0.4.md).
+
+- [ ] **L8:** Keep at least one timelock proposer operational. Verify quorum, signer replacement and scheduling in a rehearsal. A live executor cannot schedule a proposal on its own.
+- [ ] **L13:** Confirm the offchain escalation procedure with the USDT issuer. If USDT blocks the pool or pauses transfers, the pool has no onchain fix; removing a WebWing pause does not restore payment.
+- [ ] Record the sanctions oracle address (or explicit zero) for this chain. Verify its return shape and availability, and verify the deployed `PoolControls` library and pool link address.

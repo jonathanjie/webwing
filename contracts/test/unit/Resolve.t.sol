@@ -30,7 +30,7 @@ contract ResolveTest is PoolTestBase {
         assertGt(surplus, 0);
         vm.prank(roles.resolver);
         pool.resolve();
-        vm.prank(roles.administrator);
+        vm.prank(mallory);
         pool.sweepSurplus();
         assertEq(usdt.balanceOf(config.reconciliationAddress), surplus);
         assertEq(pool.poolInfo().surplus, 0);
@@ -49,5 +49,27 @@ contract ResolveTest is PoolTestBase {
         assertEq(pool.claim(), 12_500e6);
         assertEq(pool.holderInfo(bob).balances[1], 0);
         assertEq(usdt.balanceOf(address(pool)), CAP / 2 + MIN - 12_500e6);
+    }
+
+    function testStrangerSweepsOnlyAfterLastBurnOrResolution() public {
+        maturePool();
+        deposit(2 * CAP);
+        usdt.mint(address(pool), MIN); // Donation is not surplus.
+        vm.expectRevert(abi.encodeWithSelector(I.WrongStage.selector, I.Stage.Redemption));
+        vm.prank(mallory);
+        pool.sweepSurplus();
+        address[4] memory holders = [alice, bob, carol, dave];
+        for (uint256 i; i < holders.length; ++i) {
+            vm.prank(holders[i]);
+            pool.claim();
+        }
+        uint256 surplus = pool.poolInfo().surplus;
+        uint256 strangerCash = usdt.balanceOf(mallory);
+        assertEq(usdt.balanceOf(address(pool)), surplus + MIN);
+        vm.prank(mallory);
+        pool.sweepSurplus();
+        assertEq(usdt.balanceOf(config.reconciliationAddress), surplus);
+        assertEq(usdt.balanceOf(address(pool)), MIN);
+        assertEq(usdt.balanceOf(mallory), strangerCash);
     }
 }

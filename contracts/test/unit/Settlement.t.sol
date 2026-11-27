@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
+import {CohortPool} from "../../src/CohortPool.sol";
 import {PoolTestBase} from "./Base.t.sol";
 import {ICohortPool as I} from "../../src/interfaces/ICohortPool.sol";
 
@@ -61,7 +62,9 @@ contract SettlementTest is PoolTestBase {
     function testFullyReleasedCanConfirmLate() public {
         lockIn();
         releaseAll();
-        vm.warp(config.latestSettlementTime + 1);
+        vm.warp(config.latestSettlementTime + config.confirmationGrace);
+        vm.expectRevert(abi.encodeWithSelector(I.WrongStage.selector, I.Stage.LockedIn));
+        pool.recordFailure();
         mintAll();
         assertEq(uint256(pool.stage()), uint256(I.Stage.LockedIn));
         confirm();
@@ -70,6 +73,46 @@ contract SettlementTest is PoolTestBase {
         deposit(CAP * 2);
         vm.prank(bob);
         assertEq(pool.claim(), expectedOwed(1, 25_000e6));
+    }
+
+    function testUnconfirmedFullReleaseDefaultsToPrincipalOnly() public {
+        lockIn();
+        releaseAll();
+        uint64 expiry = config.latestSettlementTime + config.confirmationGrace;
+        vm.warp(expiry + 1);
+        assertEq(uint256(pool.stage()), uint256(I.Stage.SettlementFailed));
+        uint64 date = pool.poolInfo().lockedInAt;
+        vm.prank(roles.administrator);
+        vm.expectRevert(abi.encodeWithSelector(I.WrongStage.selector, I.Stage.SettlementFailed));
+        pool.confirmSettlement(date, date + 182 days);
+        vm.expectEmit(false, false, false, true, address(pool));
+        emit I.SettlementFailedAt(expiry + 1, 0);
+        vm.prank(mallory);
+        pool.recordFailure();
+        pool.recordFailure(); // Idempotent: no second credit.
+        I.PoolInfo memory info = pool.poolInfo();
+        assertEq(info.owed[1], CAP);
+        assertEq(info.funded[1], 0);
+        assertEq(info.owed[2], 0);
+        assertEq(info.owed[3], 0);
+        assertEq(pool.claimable(bob), 0);
+        deposit(CAP + MIN);
+        vm.prank(bob);
+        assertEq(pool.claim(), 25_000e6);
+        assertEq(pool.poolInfo().surplus, MIN);
+    }
+
+    function testConfirmationGraceConstructorBounds() public {
+        config.confirmationGrace = 0;
+        vm.expectRevert(I.InvalidConfig.selector);
+        new CohortPool(config, roles);
+        config.confirmationGrace = 90 days + 1;
+        vm.expectRevert(I.InvalidConfig.selector);
+        new CohortPool(config, roles);
+        config.confirmationGrace = 1;
+        assertEq((new CohortPool(config, roles)).confirmationGrace(), 1);
+        config.confirmationGrace = 90 days;
+        assertEq((new CohortPool(config, roles)).confirmationGrace(), 90 days);
     }
 
     function testUnreleasedHalfIsImmediatelyClaimableOnTimeout() public {

@@ -23,3 +23,7 @@ No actionable defect identified in these reports. This is static analysis, not a
 | Imported primitives | OpenZeppelin/openzeppelin-contracts, v5.6.1 (`5fd1781`): AccessControl, ReentrancyGuard, SafeERC20, IERC20Metadata, Math, EIP712, SignatureChecker, Nonces, ERC20 and ERC20Permit | MIT | Direct imports. Nonces are consumed on proposal; the existing getter remains available. |
 
 See [PRIOR-ART.md](PRIOR-ART.md) for source links and audit scope. No upstream audit covers this integration.
+
+## Deployment size and exit controls
+
+At 200 optimizer runs the previous pool runtime was 22,955 bytes. One run measured 22,569 bytes before adding the new controls: 2,007 bytes free, below the 2,500-byte target. The profile now uses one run to favor smaller deployment bytecode over repeated-call gas efficiency. Pause budgets and wallet recovery use a linked `PoolControls` library; this adds library deployment cost and delegate-call overhead. Role checks, entitlement movement and asset custody remain in the pool. The resulting pool runtime is 20,799 bytes, leaving 3,777 bytes under EIP-170. The previous Slither report predates this change set.

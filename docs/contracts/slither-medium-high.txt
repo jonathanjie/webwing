@@ -3,99 +3,103 @@
 'forge build --build-info --deny never --skip ./contracts/test/** ./contracts/script/** --force' running (wd: /Users/jonathanjie/Documents/workspace/WebWing)
 INFO:Detectors:
 Detector: weak-prng
-CohortPool._earned(uint256,uint256,uint256) (contracts/src/CohortPool.sol#238-247) uses a weak PRNG: "remainder %= WAD (contracts/src/CohortPool.sol#246)" 
+CohortPool._earned(uint256,uint256,uint256) (contracts/src/CohortPool.sol#222-231) uses a weak PRNG: "remainder %= WAD (contracts/src/CohortPool.sol#230)" 
 Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#weak-PRNG
 INFO:Detectors:
 Detector: reentrancy-balance
-Reentrancy in CohortPool._claimUpdated() (contracts/src/CohortPool.sol#504-533):
+Reentrancy in CohortPool._claimUpdated() (contracts/src/CohortPool.sol#495-524):
 	External call allowing reentrancy:
-	- PoolToken(pool.tokens[i]).burn(msg.sender,units) (contracts/src/CohortPool.sol#513)
+	- PoolToken(pool.tokens[i]).burn(msg.sender,units) (contracts/src/CohortPool.sol#504)
 	Balance read before the call:
-	- units = _balance(msg.sender,i) (contracts/src/CohortPool.sol#509)
+	- units = _balance(msg.sender,i) (contracts/src/CohortPool.sol#500)
 	Possible stale balance used after the call in a condition:
-	- paid == 0 && burned == 0 (contracts/src/CohortPool.sol#518)
+	- paid == 0 && burned == 0 (contracts/src/CohortPool.sol#509)
 		- stale variable `burned`
 Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities
 INFO:Detectors:
 Detector: incorrect-equality
-CohortPool._requireLock() (contracts/src/CohortPool.sol#317-319) uses a dangerous strict equality:
-	- pool.lockedInAt == 0 (contracts/src/CohortPool.sol#318)
-CohortPool.poolInfo() (contracts/src/CohortPool.sol#182-189) uses a dangerous strict equality:
-	- info.stage == Stage.SettlementFailed && ! failed (contracts/src/CohortPool.sol#185)
-CohortPool.stage() (contracts/src/CohortPool.sol#172-179) uses a dangerous strict equality:
-	- pool.lockedInAt == 0 (contracts/src/CohortPool.sol#175)
-CohortPool.subscribe(uint256,bool) (contracts/src/CohortPool.sol#269-289) uses a dangerous strict equality:
-	- pool.totalAccepted == pool.cap (contracts/src/CohortPool.sol#285)
+CohortPool._requireLock() (contracts/src/CohortPool.sol#301-303) uses a dangerous strict equality:
+	- pool.lockedInAt == 0 (contracts/src/CohortPool.sol#302)
+CohortPool.poolInfo() (contracts/src/CohortPool.sol#166-173) uses a dangerous strict equality:
+	- info.stage == Stage.SettlementFailed && ! failed (contracts/src/CohortPool.sol#169)
+CohortPool.stage() (contracts/src/CohortPool.sol#156-163) uses a dangerous strict equality:
+	- pool.lockedInAt == 0 (contracts/src/CohortPool.sol#159)
+CohortPool.stage() (contracts/src/CohortPool.sol#156-163) uses a dangerous strict equality:
+	- pool.released == pool.totalAccepted (contracts/src/CohortPool.sol#161)
+CohortPool.subscribe(uint256,bool) (contracts/src/CohortPool.sol#253-273) uses a dangerous strict equality:
+	- pool.totalAccepted == pool.cap (contracts/src/CohortPool.sol#269)
+CohortPool.sweepSurplus() (contracts/src/CohortPool.sol#584-593) uses a dangerous strict equality:
+	- amount == 0 (contracts/src/CohortPool.sol#589)
 Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#dangerous-strict-equalities
 INFO:Detectors:
 Detector: reentrancy-no-eth
-Reentrancy in CohortPool._claimUpdated() (contracts/src/CohortPool.sol#504-533):
+Reentrancy in CohortPool._claimUpdated() (contracts/src/CohortPool.sol#495-524):
 	External calls:
-	- PoolToken(pool.tokens[i]).burn(msg.sender,units) (contracts/src/CohortPool.sol#513)
+	- PoolToken(pool.tokens[i]).burn(msg.sender,units) (contracts/src/CohortPool.sol#504)
 	State variables written after the call(s):
-	- pool.supply[i] -= units (contracts/src/CohortPool.sol#512)
-	CohortPool.pool (contracts/src/CohortPool.sol#39) can be used in cross function reentrancies:
-	- CohortPool._balance(address,uint8) (contracts/src/CohortPool.sol#167-169)
-	- CohortPool._invalidTarget(address) (contracts/src/CohortPool.sol#550-554)
-	- CohortPool.constructor(ICohortPool.Config,ICohortPool.Roles) (contracts/src/CohortPool.sol#97-138)
-	- CohortPool.entitlementPerToken(uint8) (contracts/src/CohortPool.sol#227-235)
-	- CohortPool.poolInfo() (contracts/src/CohortPool.sol#182-189)
-	- CohortPool.stage() (contracts/src/CohortPool.sol#172-179)
-	- CohortPool.tierOf(uint256) (contracts/src/CohortPool.sol#216-219)
-	- CohortPool.token(uint8) (contracts/src/CohortPool.sol#206-208)
-	- pool.surplus += holderReserve - settledUnclaimed (contracts/src/CohortPool.sol#528)
-	CohortPool.pool (contracts/src/CohortPool.sol#39) can be used in cross function reentrancies:
-	- CohortPool._balance(address,uint8) (contracts/src/CohortPool.sol#167-169)
-	- CohortPool._invalidTarget(address) (contracts/src/CohortPool.sol#550-554)
-	- CohortPool.constructor(ICohortPool.Config,ICohortPool.Roles) (contracts/src/CohortPool.sol#97-138)
-	- CohortPool.entitlementPerToken(uint8) (contracts/src/CohortPool.sol#227-235)
-	- CohortPool.poolInfo() (contracts/src/CohortPool.sol#182-189)
-	- CohortPool.stage() (contracts/src/CohortPool.sol#172-179)
-	- CohortPool.tierOf(uint256) (contracts/src/CohortPool.sol#216-219)
-	- CohortPool.token(uint8) (contracts/src/CohortPool.sol#206-208)
-	- w.entitlements = 0 (contracts/src/CohortPool.sol#519)
-	CohortPool.wallets (contracts/src/CohortPool.sol#56) can be used in cross function reentrancies:
-	- CohortPool.accepted(address) (contracts/src/CohortPool.sol#211-213)
-	- CohortPool.claimable(address) (contracts/src/CohortPool.sol#250-266)
-	- CohortPool.holderInfo(address) (contracts/src/CohortPool.sol#192-203)
-	- w.claimed += paid (contracts/src/CohortPool.sol#520)
-	CohortPool.wallets (contracts/src/CohortPool.sol#56) can be used in cross function reentrancies:
-	- CohortPool.accepted(address) (contracts/src/CohortPool.sol#211-213)
-	- CohortPool.claimable(address) (contracts/src/CohortPool.sol#250-266)
-	- CohortPool.holderInfo(address) (contracts/src/CohortPool.sol#192-203)
-Reentrancy in CohortPool.claim() (contracts/src/CohortPool.sol#496-502):
+	- pool.supply[i] -= units (contracts/src/CohortPool.sol#503)
+	CohortPool.pool (contracts/src/CohortPool.sol#37) can be used in cross function reentrancies:
+	- CohortPool._balance(address,uint8) (contracts/src/CohortPool.sol#151-153)
+	- CohortPool._invalidTarget(address) (contracts/src/CohortPool.sol#541-545)
+	- CohortPool.constructor(ICohortPool.Config,ICohortPool.Roles) (contracts/src/CohortPool.sol#80-122)
+	- CohortPool.entitlementPerToken(uint8) (contracts/src/CohortPool.sol#211-219)
+	- CohortPool.poolInfo() (contracts/src/CohortPool.sol#166-173)
+	- CohortPool.stage() (contracts/src/CohortPool.sol#156-163)
+	- CohortPool.tierOf(uint256) (contracts/src/CohortPool.sol#200-203)
+	- CohortPool.token(uint8) (contracts/src/CohortPool.sol#190-192)
+	- pool.surplus += holderReserve - settledUnclaimed (contracts/src/CohortPool.sol#519)
+	CohortPool.pool (contracts/src/CohortPool.sol#37) can be used in cross function reentrancies:
+	- CohortPool._balance(address,uint8) (contracts/src/CohortPool.sol#151-153)
+	- CohortPool._invalidTarget(address) (contracts/src/CohortPool.sol#541-545)
+	- CohortPool.constructor(ICohortPool.Config,ICohortPool.Roles) (contracts/src/CohortPool.sol#80-122)
+	- CohortPool.entitlementPerToken(uint8) (contracts/src/CohortPool.sol#211-219)
+	- CohortPool.poolInfo() (contracts/src/CohortPool.sol#166-173)
+	- CohortPool.stage() (contracts/src/CohortPool.sol#156-163)
+	- CohortPool.tierOf(uint256) (contracts/src/CohortPool.sol#200-203)
+	- CohortPool.token(uint8) (contracts/src/CohortPool.sol#190-192)
+	- w.entitlements = 0 (contracts/src/CohortPool.sol#510)
+	CohortPool.wallets (contracts/src/CohortPool.sol#55) can be used in cross function reentrancies:
+	- CohortPool.accepted(address) (contracts/src/CohortPool.sol#195-197)
+	- CohortPool.claimable(address) (contracts/src/CohortPool.sol#234-250)
+	- CohortPool.holderInfo(address) (contracts/src/CohortPool.sol#176-187)
+	- w.claimed += paid (contracts/src/CohortPool.sol#511)
+	CohortPool.wallets (contracts/src/CohortPool.sol#55) can be used in cross function reentrancies:
+	- CohortPool.accepted(address) (contracts/src/CohortPool.sol#195-197)
+	- CohortPool.claimable(address) (contracts/src/CohortPool.sol#234-250)
+	- CohortPool.holderInfo(address) (contracts/src/CohortPool.sol#176-187)
+Reentrancy in CohortPool.claim() (contracts/src/CohortPool.sol#487-493):
 	External calls:
-	- _mintHolder(msg.sender) (contracts/src/CohortPool.sol#500)
-		- PoolToken(pool.tokens[i]).mint(h,amount) (contracts/src/CohortPool.sol#366)
-	- _claimUpdated() (contracts/src/CohortPool.sol#501)
-		- PoolToken(pool.tokens[i]).burn(msg.sender,units) (contracts/src/CohortPool.sol#513)
+	- _mintHolder(msg.sender) (contracts/src/CohortPool.sol#491)
+		- PoolToken(pool.tokens[i]).mint(h,amount) (contracts/src/CohortPool.sol#357)
+	- _claimUpdated() (contracts/src/CohortPool.sol#492)
+		- PoolToken(pool.tokens[i]).burn(msg.sender,units) (contracts/src/CohortPool.sol#504)
 	State variables written after the call(s):
-	- _claimUpdated() (contracts/src/CohortPool.sol#501)
-		- pool.supply[i] -= units (contracts/src/CohortPool.sol#512)
-		- pool.surplus += holderReserve - settledUnclaimed (contracts/src/CohortPool.sol#528)
-	CohortPool.pool (contracts/src/CohortPool.sol#39) can be used in cross function reentrancies:
-	- CohortPool._balance(address,uint8) (contracts/src/CohortPool.sol#167-169)
-	- CohortPool._invalidTarget(address) (contracts/src/CohortPool.sol#550-554)
-	- CohortPool.constructor(ICohortPool.Config,ICohortPool.Roles) (contracts/src/CohortPool.sol#97-138)
-	- CohortPool.entitlementPerToken(uint8) (contracts/src/CohortPool.sol#227-235)
-	- CohortPool.poolInfo() (contracts/src/CohortPool.sol#182-189)
-	- CohortPool.stage() (contracts/src/CohortPool.sol#172-179)
-	- CohortPool.tierOf(uint256) (contracts/src/CohortPool.sol#216-219)
-	- CohortPool.token(uint8) (contracts/src/CohortPool.sol#206-208)
-	- _claimUpdated() (contracts/src/CohortPool.sol#501)
-		- w.entitlementPerTokenPaid[i] = rate (contracts/src/CohortPool.sol#342)
-		- w.fraction = fraction (contracts/src/CohortPool.sol#343)
-		- w.entitlements += gain (contracts/src/CohortPool.sol#344)
-		- w.entitlements = 0 (contracts/src/CohortPool.sol#519)
-		- w.claimed += paid (contracts/src/CohortPool.sol#520)
-	CohortPool.wallets (contracts/src/CohortPool.sol#56) can be used in cross function reentrancies:
-	- CohortPool.accepted(address) (contracts/src/CohortPool.sol#211-213)
-	- CohortPool.claimable(address) (contracts/src/CohortPool.sol#250-266)
-	- CohortPool.holderInfo(address) (contracts/src/CohortPool.sol#192-203)
+	- _claimUpdated() (contracts/src/CohortPool.sol#492)
+		- pool.supply[i] -= units (contracts/src/CohortPool.sol#503)
+		- pool.surplus += holderReserve - settledUnclaimed (contracts/src/CohortPool.sol#519)
+	CohortPool.pool (contracts/src/CohortPool.sol#37) can be used in cross function reentrancies:
+	- CohortPool._balance(address,uint8) (contracts/src/CohortPool.sol#151-153)
+	- CohortPool._invalidTarget(address) (contracts/src/CohortPool.sol#541-545)
+	- CohortPool.constructor(ICohortPool.Config,ICohortPool.Roles) (contracts/src/CohortPool.sol#80-122)
+	- CohortPool.entitlementPerToken(uint8) (contracts/src/CohortPool.sol#211-219)
+	- CohortPool.poolInfo() (contracts/src/CohortPool.sol#166-173)
+	- CohortPool.stage() (contracts/src/CohortPool.sol#156-163)
+	- CohortPool.tierOf(uint256) (contracts/src/CohortPool.sol#200-203)
+	- CohortPool.token(uint8) (contracts/src/CohortPool.sol#190-192)
+	- _claimUpdated() (contracts/src/CohortPool.sol#492)
+		- w.entitlementPerTokenPaid[i] = rate (contracts/src/CohortPool.sol#333)
+		- w.fraction = fraction (contracts/src/CohortPool.sol#334)
+		- w.entitlements += gain (contracts/src/CohortPool.sol#335)
+		- w.entitlements = 0 (contracts/src/CohortPool.sol#510)
+		- w.claimed += paid (contracts/src/CohortPool.sol#511)
+	CohortPool.wallets (contracts/src/CohortPool.sol#55) can be used in cross function reentrancies:
+	- CohortPool.accepted(address) (contracts/src/CohortPool.sol#195-197)
+	- CohortPool.claimable(address) (contracts/src/CohortPool.sol#234-250)
+	- CohortPool.holderInfo(address) (contracts/src/CohortPool.sol#176-187)
 Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-2
 INFO:Detectors:
 Detector: uninitialized-local
-CohortPool._claimUpdated().burned (contracts/src/CohortPool.sol#507) is a local variable never initialized
-CohortPool.confirmSettlement(uint64,uint64).remainder (contracts/src/CohortPool.sol#424) is a local variable never initialized
+CohortPool.confirmSettlement(uint64,uint64).remainder (contracts/src/CohortPool.sol#415) is a local variable never initialized
+CohortPool._claimUpdated().burned (contracts/src/CohortPool.sol#498) is a local variable never initialized
 Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#uninitialized-local-variables
-INFO:Slither:. analyzed (39 contracts with 64 detectors), 10 result(s) found
+INFO:Slither:. analyzed (41 contracts with 64 detectors), 12 result(s) found

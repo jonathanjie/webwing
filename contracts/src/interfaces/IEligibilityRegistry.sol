@@ -19,7 +19,10 @@ interface IEligibilityRegistry {
     /// @notice Batch form of setEligibility. ELIGIBILITY_ROLE only.
     function setEligibilityBatch(address[] calldata wallets, uint64[] calldata expiries, bytes32[] calldata refs) external;
 
-    /// @notice True while `expiry > block.timestamp`.
+    /// @notice Optional sanctions oracle used on this chain. Zero disables screening.
+    function sanctionsList() external view returns (address);
+
+    /// @notice True for unexpired wallets cleared by the configured oracle, if any.
     function isEligible(address wallet) external view returns (bool);
 
     /// @notice The stored expiry (0 when never set or revoked).

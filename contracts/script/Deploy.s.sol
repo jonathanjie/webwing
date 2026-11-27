@@ -3,10 +3,13 @@ pragma solidity 0.8.28;
 
 import {CohortTimelock} from "./CohortTimelock.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
+import {CohortPool} from "../src/CohortPool.sol";
 import {ICohortPool} from "../src/interfaces/ICohortPool.sol";
 import {ScriptVm} from "./ScriptVm.sol";
 
 abstract contract Deployment {
+    // Foundry script marker: this local broadcaster is not an onchain deployment target.
+    bool public constant IS_SCRIPT = true;
     ScriptVm internal constant vm = ScriptVm(address(uint160(uint256(keccak256("hevm cheat code")))));
 
     struct Params {
@@ -14,6 +17,7 @@ abstract contract Deployment {
         ICohortPool.Roles roles;
         string network;
         address eligibilityAdmin;
+        address sanctionsList;
         uint256 delay;
         address[] proposers;
         address[] cancellers;
@@ -69,6 +73,7 @@ abstract contract Deployment {
         if (devnet) {
             require(keccak256(bytes(p.network)) == keccak256("devnet") && p.delay == 60, "devnet settings");
             require(keccak256(bytes(vm.parseJsonString(j, ".usdt"))) == keccak256("mock"), "expected mock");
+            require(keccak256(bytes(vm.parseJsonString(j, ".sanctionsList"))) == keccak256("mock"), "expected mock sanctions list");
             uint256 deadlineOffset = offset(j, ".deadline");
             uint256 latestOffset = offset(j, ".latestSettlementTime");
             c.deadline = SafeCast.toUint64(vm.envOr("DEVNET_DEADLINE", block.timestamp + deadlineOffset));
@@ -77,10 +82,14 @@ abstract contract Deployment {
             );
         } else {
             require(p.delay >= 2 days, "governance delay");
+            p.sanctionsList = vm.parseJsonAddress(j, ".sanctionsList"); // Zero explicitly disables the oracle.
+            require(p.sanctionsList == address(0) || p.sanctionsList.code.length > 0, "invalid sanctions list");
             c.usdt = requiredAddress(j, ".usdt");
             c.deadline = SafeCast.toUint64(vm.parseJsonUint(j, ".deadline"));
             c.latestSettlementTime = SafeCast.toUint64(vm.parseJsonUint(j, ".latestSettlementTime"));
         }
+        c.confirmationGrace = SafeCast.toUint64(vm.parseJsonUint(j, ".confirmationGrace"));
+        require(c.confirmationGrace > 0 && c.confirmationGrace <= 90 days, "confirmation grace");
         require(c.deadline > block.timestamp && c.latestSettlementTime > c.deadline, "dates");
     }
 
@@ -92,7 +101,7 @@ abstract contract Deployment {
         return vm.parseUint(string(digits));
     }
 
-    // Load creation code from artifacts so the deploy script does not embed the pool and its three tokens.
+    // Contracts without linked libraries can be loaded directly from their artifacts.
     function create(string memory artifact, bytes memory args) private returns (address deployed) {
         bytes memory code = bytes.concat(vm.getCode(artifact), args);
         assembly {
@@ -108,8 +117,9 @@ abstract contract Deployment {
         p.roles.admin = create("CohortTimelock.sol:CohortTimelock", abi.encode(p.delay, p.proposers, p.cancellers));
         p.roles.resolver = p.roles.admin;
         p.config.registry =
-            create("EligibilityRegistry.sol:EligibilityRegistry", abi.encode(p.roles.admin, p.eligibilityAdmin));
-        return ICohortPool(create("CohortPool.sol:CohortPool", abi.encode(p.config, p.roles)));
+            create("EligibilityRegistry.sol:EligibilityRegistry", abi.encode(p.roles.admin, p.eligibilityAdmin, p.sanctionsList));
+        // A compile-time reference lets Forge deploy and link PoolControls for this chain.
+        return new CohortPool(p.config, p.roles);
     }
 
     function manifest(Params memory p, ICohortPool pool, uint256 firstBlock, address[] memory eligible) internal {
@@ -129,6 +139,7 @@ abstract contract Deployment {
         vm.serializeUint("manifest", "blockNumber", firstBlock);
         vm.serializeString("manifest", "network", p.network);
         vm.serializeAddress("manifest", "usdt", p.config.usdt);
+        vm.serializeAddress("manifest", "sanctionsList", p.sanctionsList);
         vm.serializeAddress("manifest", "registry", p.config.registry);
         vm.serializeAddress("manifest", "pool", address(pool));
         vm.serializeAddress("manifest", "timelock", r.admin);

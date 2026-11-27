@@ -11,8 +11,8 @@ interface ICohortPool {
     enum Stage {
         Subscribing, // now < deadline and totalAccepted < cap
         Missed, // now >= deadline and totalAccepted < cap
-        LockedIn, // totalAccepted == cap; not confirmed, not failed; within the release window or fully released
-        SettlementFailed, // failSettlement() called, or release window expired with unreleased escrow
+        LockedIn, // totalAccepted == cap; not confirmed, not failed; within the release window or fully released within confirmation grace
+        SettlementFailed, // failSettlement() called, or the applicable release/confirmation deadline passed
         Active, // confirmed and now < maturity (the value date may still be ahead)
         Redemption, // confirmed and now >= maturity, not resolved
         Resolved // resolve() called; final
@@ -44,6 +44,8 @@ interface ICohortPool {
         address reconciliationAddress; // the only address surplus can be swept to, after resolve()
         string tokenNamePrefix; // "WebWing SkyWeb Cohort 1" -> "WebWing SkyWeb Cohort 1 Kite"
         string tokenSymbolPrefix; // "WWSW1" -> "WWSW1-KITE"
+        /// @notice Extra seconds for confirmation after full release, in (0, 90 days].
+        uint64 confirmationGrace;
     }
 
     /// @notice Initial role holders. The constructor rejects a zero address and one address holding both roles of a
@@ -197,14 +199,17 @@ interface ICohortPool {
     function executeRelease(uint256 id) external;
 
     /// @notice ADMINISTRATOR_ROLE; stage LockedIn; all minted; released == totalAccepted (a smaller investment
-    ///         needs investor consent, which v1 does not support). Fully released settlements may be confirmed late;
+    ///         needs investor consent, which v1 does not support). Fully released settlements may be confirmed through latestSettlementTime + confirmationGrace;
     ///         lockedInAt <= valueDate <= latestSettlementTime; maturity - valueDate in [181 days, 184 days].
     function confirmSettlement(uint64 valueDate, uint64 maturity) external;
 
-    /// @notice ADMINISTRATOR_ROLE; stage LockedIn. Also applies by itself to incompletely released escrow after latestSettlementTime (recorded on the
+    /// @notice ADMINISTRATOR_ROLE; stage LockedIn. Also applies by itself after the release deadline (fully released pools get confirmationGrace) (recorded on the
     ///         first state-changing call). On failure the pool owes principal only: unreleased escrow (internal
     ///         counter) becomes the first deposit to tranche 1; later recoveries come in through depositRedemption.
     function failSettlement() external;
+
+    /// @notice Anyone can persist an elapsed settlement timeout. Repeated calls after recording have no effect.
+    function recordFailure() external;
 
     // ------------------------------------------------------------------------------------------------ redemption
 
@@ -215,7 +220,7 @@ interface ICohortPool {
     /// @notice ADMINISTRATOR_ROLE proposes; stage Redemption.
     function proposeRecoveryCosts(uint256 amount, address recipient) external;
 
-    /// @notice AUTHORISER_ROLE confirms the pending proposal. Total approved <= maxRecoveryCosts. Applies to later deposits.
+    /// @notice AUTHORISER_ROLE confirms a proposal less than seven days old. Total approved <= maxRecoveryCosts. Applies to later deposits.
     function approveRecoveryCosts() external;
 
     /// @notice Withdraws the caller’s funded recovery costs; a blocked withdrawal does not block new deposits.
@@ -235,13 +240,13 @@ interface ICohortPool {
     /// @notice RESOLVER_ROLE (the timelock); stage Redemption or SettlementFailed. Closes deposits.
     function resolve() external;
 
-    /// @notice ADMINISTRATOR_ROLE; stage Resolved. Sends the accounted surplus to the reconciliation address.
+    /// @notice Anyone, when resolved or all class token supplies are zero. Sends only accounted surplus to the fixed reconciliation address.
     function sweepSurplus() external;
 
     // ------------------------------------------------------------------------------------------------ control
 
     /// @notice GUARDIAN_ROLE. Pauses one action for 72 hours. A guardian cannot pause the same action again until 7
-    ///         days after an unratified pause ended. Each action can be paused for at most 90 days in total.
+    ///         days after an unratified pause ended. Lifetime limits, including ratifications: 14 days each for Claim and Refund; 90 days each otherwise.
     function pause(Action action) external;
 
     /// @notice RATIFIER_ROLE. Extends a running pause to `until` (at most 30 days from now, within the 90-day limit).
@@ -257,7 +262,8 @@ interface ICohortPool {
 
     /// @notice RECOVERY_APPROVER_ROLE. `signature` is an EIP-712 signature by the new wallet (EOA or ERC-1271) over
     ///         Recovery(address oldWallet,address newWallet,uint256 nonce,uint256 deadline). Freezes the old wallet and
-    ///         starts a 48-hour delay. An unapproved proposal expires after 7 days; approval extends expiry to 30 days from proposal.
+    ///         starts a 48-hour delay. An unapproved proposal expires after 7 days; approval extends expiry to 30 days from proposal. After expiry or cancellation of an approval,
+    ///         the old wallet cannot be frozen again for 30 days.
     function approveRecovery(uint256 id, uint256 deadline, bytes calldata signature) external;
 
     /// @notice GUARDIAN_ROLE or RECOVERY_ADMIN_ROLE. Unfreezes the old wallet.

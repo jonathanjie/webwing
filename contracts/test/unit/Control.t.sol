@@ -55,28 +55,49 @@ contract ControlTest is PoolTestBase {
         vm.stopPrank();
     }
 
-    function testRatificationCannotExceedLifetimeBudget() public {
-        for (uint256 i; i < 3; ++i) {
+    function testNonExitPausesHaveNinetyDayLifetimeBudget() public {
+        _useRatifiedBudget(I.Action.Transfer, 90 days);
+        _useRatifiedBudget(I.Action.Subscribe, 90 days);
+        _useRatifiedBudget(I.Action.Release, 90 days);
+    }
+
+    function testExitPausesHaveFourteenDayLifetimeBudget() public {
+        _useRatifiedBudget(I.Action.Claim, 14 days);
+        _useRatifiedBudget(I.Action.Refund, 14 days);
+    }
+
+    function _useRatifiedBudget(I.Action action, uint64 lifetime) private {
+        uint64 used;
+        while (used < lifetime) {
+            uint64 duration = lifetime - used;
+            if (duration > 30 days) duration = 30 days;
+            uint64 end = uint64(vm.getBlockTimestamp()) + duration;
             vm.prank(roles.guardian);
-            pool.pause(I.Action.Claim);
+            pool.pause(action);
+            if (duration < 30 days) {
+                vm.prank(roles.ratifier);
+                vm.expectRevert(abi.encodeWithSelector(I.PauseLimitReached.selector, action));
+                pool.ratifyPause(action, end + 1);
+            }
             vm.prank(roles.ratifier);
-            pool.ratifyPause(I.Action.Claim, uint64(block.timestamp + 30 days));
-            vm.warp(block.timestamp + 30 days);
+            pool.ratifyPause(action, end);
+            vm.warp(end);
+            used += duration;
         }
         vm.prank(roles.guardian);
-        vm.expectRevert(abi.encodeWithSelector(I.PauseLimitReached.selector, I.Action.Claim));
-        pool.pause(I.Action.Claim);
-        assertFalse(pool.isPaused(I.Action.Claim));
+        vm.expectRevert(abi.encodeWithSelector(I.PauseLimitReached.selector, action));
+        pool.pause(action);
+        assertFalse(pool.isPaused(action));
     }
 
     function testGuardianAloneCannotExceedNinetyDays() public {
         for (uint256 i; i < 30; ++i) {
             vm.prank(roles.guardian);
-            pool.pause(I.Action.Refund);
-            vm.warp(block.timestamp + 10 days);
+            pool.pause(I.Action.Transfer);
+            vm.warp(vm.getBlockTimestamp() + 10 days);
         }
         vm.prank(roles.guardian);
-        vm.expectRevert(abi.encodeWithSelector(I.PauseLimitReached.selector, I.Action.Refund));
-        pool.pause(I.Action.Refund);
+        vm.expectRevert(abi.encodeWithSelector(I.PauseLimitReached.selector, I.Action.Transfer));
+        pool.pause(I.Action.Transfer);
     }
 }

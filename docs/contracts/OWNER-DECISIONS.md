@@ -51,7 +51,13 @@ Record each decision with the date, owner and counsel's approval. The defaults b
     - Keep the terms if counsel approves: Country minimums, fees and the legal floor conditions can conflict with the code or investor expectations.
     - Change the terms or choose a separate note instead of a closed-ended fund: Changes can require new approvals, a new deployment and tests. Set fees, custody, conversion rules and the reserve before opening.
 13. **Can a pause of subscriptions near the deadline cause a missed cap?**
-    - Default: Yes. Guardians can pause subscriptions for 72 hours. The deadline does not move. Each action has a 90-day pause budget for the life of the pool.
+    - Default: Yes. Guardians can pause subscriptions for 72 hours. The deadline does not move. Subscription retains its 90-day lifetime pause budget.
     - Keep this: A pause in the last days can stop the pool from reaching the cap, and every investor then takes a refund.
     - Extend the deadline by the paused time: Investors keep their full subscription window. This needs new code, tests and a disclosed latest possible deadline.
-    - Change the pause budget: A larger budget allows later incidents to be paused. A smaller budget limits how long an investor action can be blocked.
+
+
+## Owner decisions — 27 Nov 2026
+
+- **Decided: exit pause budgets.** Claim and Refund each get 14 days for the life of the pool, including ratification. The remaining three actions retain 90 days each.
+- **Decided: optional sanctions screening by chain.** Configure an immutable oracle or explicitly select zero. Screen subscriptions and token recipients. Oracle failure denies eligibility but never blocks a claim or refund at pool level.
+- **Decided: fail by default (27 Nov 2026).** A fully released pool must be confirmed by the end of its confirmation grace or it becomes principal-only. The owner may adjust the 30-day example before deployment (1 second to 90 days); the deployed value cannot change.

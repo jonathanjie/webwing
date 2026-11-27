@@ -6,7 +6,34 @@ import {PoolHandler} from "./PoolHandler.sol";
 import {ICohortPool as I} from "../../src/interfaces/ICohortPool.sol";
 import {PoolToken} from "../../src/PoolToken.sol";
 
-contract PoolInvariants is PoolFixture {
+abstract contract ExitLivenessInvariant is PoolFixture {
+    /// @dev Probe actual exits, then restore the state before the next invariant runs.
+    /// Unfunded rights and pre-maturity holdings are not yet payable cash exits.
+    function invariant_payableHoldersCanExit() public {
+        I.Stage current = pool.stage();
+        bool refund = current == I.Stage.Missed;
+        if (
+            !refund && current != I.Stage.SettlementFailed && current != I.Stage.Redemption
+                && current != I.Stage.Resolved
+        ) return;
+        if (cash.isBlocked(address(pool)) || pool.isPaused(refund ? I.Action.Refund : I.Action.Claim)) return;
+        uint256 snapshot = vm.snapshotState();
+        for (uint256 i; i < actors.length; ++i) {
+            address holder = actors[i];
+            I.HolderInfo memory w = pool.holderInfo(holder);
+            uint256 due = refund ? w.accepted : w.claimable;
+            if (due == 0 || w.frozen || cash.isBlocked(holder)) continue;
+            uint256 beforeCash = cash.balanceOf(holder);
+            vm.prank(holder);
+            uint256 paid = refund ? pool.refund() : pool.claim();
+            assertEq(paid, due);
+            assertEq(cash.balanceOf(holder) - beforeCash, due);
+        }
+        assertTrue(vm.revertToStateAndDelete(snapshot));
+    }
+}
+
+contract PoolInvariants is ExitLivenessInvariant {
     PoolHandler internal handler;
 
     function setUp() public override {
@@ -138,5 +165,15 @@ contract FailedSettlementInvariants is PoolInvariants {
         handler.subscribe(0, CAP, false);
         handler.release(CAP / 2, false);
         handler.fail();
+    }
+}
+
+/// @dev Start before lock-in to explore missed subscriptions and refunds, too.
+contract SubscriptionExitInvariant is ExitLivenessInvariant {
+    function setUp() public override {
+        super.setUp();
+        PoolHandler handler = new PoolHandler(pool, cash, roles, actors);
+        targetContract(address(handler));
+        handler.subscribe(0, MIN, false);
     }
 }

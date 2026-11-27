@@ -192,10 +192,10 @@ The frozen interfaces in `contracts/src/interfaces/*.sol` are the source of trut
 
 1. **No cancel in v1.** Removes cap griefing (hold room, cancel at the deadline). Owner decision pending (`docs/contracts/OWNER-DECISIONS.md`).
 2. **No venues in v1.** A DEX pool holding tokens at a deposit would accrue cash it cannot claim. Recipients must be eligible wallets. Secondary venues come with their own design.
-3. **Pause limits.** 72 hours per guardian pause; a guardian cannot pause the same action again until 7 days after an unratified pause ended; a ratifier extends at most 30 days from now per call; each action at most 90 days paused in total.
+3. **Pause limits.** 72 hours per guardian pause; a guardian cannot pause the same action again until 7 days after an unratified pause ended; a ratifier extends at most 30 days from now per call; Claim and Refund at most 14 days paused each in total; other actions at most 90 days each.
 4. **Role pairs enforced for life** in `_grantRole`: operator/authoriser, administrator/authoriser, guardian/ratifier, recoveryAdmin/recoveryApprover. `RESOLVER_ROLE` is separate and held by the timelock; `ADMINISTRATOR_ROLE` is not the timelock.
 5. **Wallet recovery:** while a proposal is pending, transfers to the new wallet are blocked; approval freezes the old wallet (no transfer, claim, refund or subscribe); guardian or recovery admin can cancel; proposals expire after 30 days; signature by the new wallet via OZ `SignatureChecker` (EOA or ERC-1271), EIP-712 domain "WebWing CohortPool" version "1", with a deadline and a per-wallet nonce.
-6. **Resolve closes deposits.** `sweepSurplus()` sends only the accounted surplus, any time after `resolve()`.
+6. **Resolve closes deposits.** Anyone may call `sweepSurplus()` after resolution or with zero outstanding token supply. It sends only accounted surplus to the reconciliation address.
 7. **USDT:** constructor requires `decimals() == 6`. Incoming transfers (subscribe) require the exact amount received (fee-on-transfer rejected); `depositRedemption` credits what was received and never reverts on a fee. Outgoing transfers (refund, claim, release, sweep) have **no** balance-delta check.
 8. **Internal counters only**, never `balanceOf(this)`, for escrow, released, funded and surplus. Donations are ignored.
 9. **Dates:** `lockedInAt ≤ valueDate ≤ latestSettlementTime`; `maturity − valueDate ∈ [181, 184] days`.
@@ -209,18 +209,26 @@ The frozen interfaces in `contracts/src/interfaces/*.sol` are the source of trut
 17. **Transfers stay open after maturity** (the paper: sell at any time), so the checkpoint design stays.
 18. The adversarial review (lane F) goes to Astra; Fable gives the final review.
 
+### Owner changes — 27 Nov 2026 (override earlier rules)
+
+- Claim and Refund each have a 14-day lifetime pause budget, including ratifications. Subscribe, Transfer and Release each retain 90 days. Cooldowns and the 72-hour guardian window are unchanged.
+- Anyone may call `sweepSurplus` after resolution or when all three outstanding token supplies are zero. Only accounted surplus is sent, always to the immutable reconciliation address. Unminted claims, accrued seller claims, donations and unpaid costs are not surplus.
+- Recovery-cost proposals expire at proposal time plus seven days. After an **approved** wallet recovery expires or is cancelled, the old wallet cannot be frozen again for 30 days from expiry or cancellation, respectively. Proposing does not freeze a wallet.
+- A chain may specify an immutable Chainalysis-shaped `sanctionsList`. Zero disables it. Eligibility requires valid KYC and a negative sanctions response. Oracle failure denies eligibility. Subscription and receipt of tokens require eligibility; claims and refunds do not consult the registry or oracle.
+- Exit liveness applies to a *presently payable* refund or claim; it does not create a right to withdraw during subscription, lock-in or the active term. A fully released, unconfirmed pool stays LockedIn through `latestSettlementTime + confirmationGrace` (inclusive), then defaults to SettlementFailed. An incompletely released pool still fails immediately after `latestSettlementTime`. The value-date bounds do not move. `confirmationGrace` is immutable, between 1 second and 90 days; the mainnet example uses 30 days and devnet uses one day. Anyone may call `recordFailure()` to persist the failure and emit `SettlementFailedAt` once. Only unreleased cash initially funds principal; later recoveries pay principal, then surplus.
+
 ### Shared file schemas (fixed now)
 
 `deploy/params/<network>.json`:
 ```json
 {
   "network": "devnet",
-  "usdt": "0x… or \"mock\"",
+  "usdt": "0x… or \"mock\"", "sanctionsList": "0x… or \"mock\"",
   "cap": "350000000000", "minimum": "1000000000",
   "tierFloors": ["1000000000", "25000000000", "100000000000"],
   "factors": ["1058300524425836236", "1072380529476360830", "1086278049120021572"],
   "floorFactor": "1034408043278860046",
-  "deadline": 1797177600, "latestSettlementTime": 1798387200,
+  "deadline": 1797177600, "latestSettlementTime": 1798387200, "confirmationGrace": 2592000,
   "maxRecoveryCosts": "10500000000",
   "settlementRecipient": "0x…", "reconciliationAddress": "0x…",
   "tokenNamePrefix": "WebWing SkyWeb Cohort 1", "tokenSymbolPrefix": "WWSW1",
@@ -232,7 +240,7 @@ For devnet, `deadline`/`latestSettlementTime` may be `"+3600"` style offsets fro
 
 `deployments/<chainId>.json` (written by the scripts, read by the dapp and e2e):
 ```json
-{ "chainId": 31337, "network": "devnet", "blockNumber": 1, "usdt": "0x…", "registry": "0x…", "pool": "0x…", "timelock": "0x…",
+{ "chainId": 31337, "network": "devnet", "blockNumber": 1, "usdt": "0x…", "registry": "0x…", "sanctionsList": "0x…", "pool": "0x…", "timelock": "0x…",
   "tokens": { "Kite": "0x…", "Glider": "0x…", "Flyer": "0x…" },
   "roles": { "operator": "0x…", "authoriser": "0x…", "administrator": "0x…", "guardian": "0x…", "ratifier": "0x…", "recoveryAdmin": "0x…", "recoveryApprover": "0x…", "eligibilityAdmin": "0x…" },
   "eligible": ["0x…"] }

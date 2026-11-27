@@ -31,7 +31,7 @@ contract WalletRecoveryTest is PoolTestBase {
                 keccak256("Recovery(address oldWallet,address newWallet,uint256 nonce,uint256 deadline)"),
                 alice,
                 target,
-                uint256(0),
+                pool.recoveryNonces(alice) - 1,
                 deadline
             )
         );
@@ -250,5 +250,38 @@ contract WalletRecoveryTest is PoolTestBase {
         assertEq(kite.balanceOf(target), 1);
         vm.expectRevert(abi.encodeWithSelector(I.RecoveryExpired.selector, id));
         pool.executeRecovery(id);
+    }
+
+    function testCancelledApprovalStartsOldWalletCooldown() public {
+        _checkRefreezeCooldown(false);
+    }
+
+    function testExpiredApprovalStartsOldWalletCooldown() public {
+        _checkRefreezeCooldown(true);
+    }
+
+    function _checkRefreezeCooldown(bool expire) private {
+        address target = vm.addr(KEY);
+        uint256 id = propose(target);
+        approve(id, target);
+        if (expire) {
+            vm.warp(vm.getBlockTimestamp() + 30 days);
+        } else {
+            vm.warp(vm.getBlockTimestamp() + 1 days);
+            vm.prank(roles.guardian);
+            pool.cancelRecovery(id);
+        }
+        assertFalse(pool.holderInfo(alice).frozen);
+        vm.warp(vm.getBlockTimestamp() + 30 days - 1);
+        id = propose(target);
+        uint256 deadline = vm.getBlockTimestamp() + 1 days;
+        bytes memory sig = signature(target, deadline);
+        vm.expectRevert(abi.encodeWithSelector(I.RecoveryNotReady.selector, id));
+        vm.prank(roles.recoveryApprover);
+        pool.approveRecovery(id, deadline, sig);
+        vm.warp(vm.getBlockTimestamp() + 1);
+        vm.prank(roles.recoveryApprover);
+        pool.approveRecovery(id, deadline, sig);
+        assertTrue(pool.holderInfo(alice).frozen);
     }
 }

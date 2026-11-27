@@ -1,5 +1,6 @@
 {
   "network": "devnet",
+  "sanctionsList": "mock",
   "usdt": "mock",
   "cap": "350000000000",
   "minimum": "1000000000",
@@ -15,6 +16,7 @@
   ],
   "floorFactor": "1034408043278860046",
   "deadline": "+3600",
+  "confirmationGrace": 86400,
   "latestSettlementTime": "+1213200",
   "maxRecoveryCosts": "10500000000",
   "settlementRecipient": "0xdF3e18d64BC6A983f673Ab319CCaE4f1a57C7097",

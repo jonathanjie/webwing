@@ -7,7 +7,7 @@ import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IER
 import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
-import {SignatureChecker} from "@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol";
+import {PoolControls} from "./libraries/PoolControls.sol";
 import {ICohortPool} from "./interfaces/ICohortPool.sol";
 import {IEligibilityRegistry} from "./interfaces/IEligibilityRegistry.sol";
 import {Nonces} from "@openzeppelin/contracts/utils/Nonces.sol";
@@ -33,8 +33,6 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712, Nonc
     bytes32 public constant RATIFIER_ROLE = keccak256("RATIFIER_ROLE");
     bytes32 public constant RECOVERY_ADMIN_ROLE = keccak256("RECOVERY_ADMIN_ROLE");
     bytes32 public constant RECOVERY_APPROVER_ROLE = keccak256("RECOVERY_APPROVER_ROLE");
-    bytes32 private constant RECOVERY_TYPEHASH =
-        keccak256("Recovery(address oldWallet,address newWallet,uint256 nonce,uint256 deadline)");
 
     PoolInfo private pool;
     IERC20 private immutable cash;
@@ -42,6 +40,7 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712, Nonc
     address private immutable settlementRecipient;
     address private immutable reconciliationAddress;
     uint256 private immutable maxCosts;
+    uint64 public immutable confirmationGrace;
     bool private failed;
     bool private resolved;
 
@@ -66,6 +65,7 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712, Nonc
     struct Costs {
         uint256 amount;
         address recipient;
+        uint64 expires;
     }
     Costs private pendingCosts;
     address private costRecipient;
@@ -74,25 +74,8 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712, Nonc
     uint256 private holderReserve;
     uint256 private settledUnclaimed;
 
-    struct PauseWindow {
-        uint64 start;
-        uint64 end;
-        uint64 priorDuration;
-        bool ratified;
-    }
-    mapping(Action => PauseWindow) private pauses;
-
-    struct Recovery {
-        address oldWallet;
-        address newWallet;
-        uint64 expires;
-        uint64 executable;
-        uint256 nonce;
-    }
-    mapping(uint256 => Recovery) private recoveries;
-    mapping(address => uint256) private pending;
-
-    uint256 private recoveryCount;
+    mapping(Action => PoolControls.PauseWindow) private pauses;
+    PoolControls.RecoveryBook private recovery;
 
     constructor(Config memory c, Roles memory r) EIP712("WebWing CohortPool", "1") {
         if (
@@ -101,7 +84,7 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712, Nonc
                 || c.cap < c.minimum || c.minimum >= c.tierFloors[1] || c.tierFloors[1] >= c.tierFloors[2]
                 || c.floorFactor <= WAD || c.floorFactor >= c.factors[0] || c.factors[0] >= c.factors[1]
                 || c.factors[1] >= c.factors[2] || c.deadline <= block.timestamp || c.latestSettlementTime <= c.deadline
-                || IERC20Metadata(c.usdt).decimals() != 6
+                || c.confirmationGrace == 0 || c.confirmationGrace > 90 days || IERC20Metadata(c.usdt).decimals() != 6
         ) revert InvalidConfig();
         cash = IERC20(c.usdt);
         registry = IEligibilityRegistry(c.registry);
@@ -117,6 +100,7 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712, Nonc
         pool.floorFactor = c.floorFactor;
         pool.deadline = c.deadline;
         pool.latestSettlementTime = c.latestSettlementTime;
+        confirmationGrace = c.confirmationGrace;
         _grantRole(DEFAULT_ADMIN_ROLE, r.admin);
         _grantRole(OPERATOR_ROLE, r.operator);
         _grantRole(AUTHORISER_ROLE, r.authoriser);
@@ -152,11 +136,11 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712, Nonc
     }
 
     function _live(address h) private view returns (bool) {
-        return block.timestamp < recoveries[pending[h]].expires;
+        return block.timestamp < recovery.proposals[recovery.pending[h]].expires;
     }
 
     function _frozen(address h) private view returns (bool) {
-        Recovery storage r = recoveries[pending[h]];
+        PoolControls.Recovery storage r = recovery.proposals[recovery.pending[h]];
         return _live(h) && r.oldWallet == h && r.executable != 0;
     }
 
@@ -173,9 +157,9 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712, Nonc
         if (resolved) return Stage.Resolved;
         if (pool.maturity != 0) return block.timestamp < pool.maturity ? Stage.Active : Stage.Redemption;
         if (pool.lockedInAt == 0) return block.timestamp < pool.deadline ? Stage.Subscribing : Stage.Missed;
-        return failed || (block.timestamp > pool.latestSettlementTime && pool.released < pool.totalAccepted)
-            ? Stage.SettlementFailed
-            : Stage.LockedIn;
+        uint256 timeout = pool.latestSettlementTime;
+        if (pool.released == pool.totalAccepted) timeout += confirmationGrace;
+        return failed || block.timestamp > timeout ? Stage.SettlementFailed : Stage.LockedIn;
     }
 
     /// @inheritdoc ICohortPool
@@ -320,6 +304,13 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712, Nonc
     modifier syncFailure() {
         if (!failed && stage() == Stage.SettlementFailed) _recordFailure();
         _;
+    }
+
+    /// @inheritdoc ICohortPool
+    function recordFailure() external nonReentrant {
+        if (failed) return;
+        _expect(Stage.SettlementFailed);
+        _recordFailure();
     }
 
     function _recordFailure() private {
@@ -477,7 +468,7 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712, Nonc
         if (recipient == address(0) || (pool.owed[0] != pool.funded[0] && recipient != costRecipient)) {
             revert InvalidRecipient(recipient);
         }
-        pendingCosts = Costs(amount, recipient);
+        pendingCosts = Costs(amount, recipient, uint64(block.timestamp + 7 days));
         emit RecoveryCostsProposed(amount, recipient);
     }
 
@@ -485,7 +476,7 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712, Nonc
     function approveRecoveryCosts() external nonReentrant onlyRole(AUTHORISER_ROLE) {
         _expect(Stage.Redemption);
         Costs memory c = pendingCosts;
-        if (c.amount == 0) revert NoPendingRecoveryCosts();
+        if (c.amount == 0 || block.timestamp >= c.expires) revert NoPendingRecoveryCosts();
         delete pendingCosts;
         pool.owed[0] += c.amount;
         costRecipient = c.recipient;
@@ -564,7 +555,7 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712, Nonc
         if (_frozen(from) || _frozen(to)) return WalletFrozen.selector;
         if (_invalidTarget(to)) return InvalidRecipient.selector;
         if (!registry.isEligible(to)) return NotEligible.selector;
-        if (_live(to) && recoveries[pending[to]].newWallet == to) return InvalidRecipient.selector;
+        if (_live(to) && recovery.proposals[recovery.pending[to]].newWallet == to) return InvalidRecipient.selector;
         return bytes4(0);
     }
 
@@ -590,8 +581,10 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712, Nonc
     }
 
     /// @inheritdoc ICohortPool
-    function sweepSurplus() external nonReentrant onlyRole(ADMINISTRATOR_ROLE) {
-        _expect(Stage.Resolved);
+    function sweepSurplus() external nonReentrant syncFailure {
+        if (!resolved && (pool.supply[0] != 0 || pool.supply[1] != 0 || pool.supply[2] != 0)) {
+            revert WrongStage(stage());
+        }
         uint256 amount = pool.surplus;
         if (amount == 0) revert NothingToSweep();
         pool.surplus = 0;
@@ -601,25 +594,12 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712, Nonc
 
     /// @inheritdoc ICohortPool
     function pause(Action action) external nonReentrant syncFailure onlyRole(GUARDIAN_ROLE) {
-        PauseWindow storage p = pauses[action];
-        if (isPaused(action)) revert ActionPaused(action);
-        if (!p.ratified && p.end != 0 && block.timestamp < uint256(p.end) + 7 days) revert PauseCooldown(action);
-        p.priorDuration += p.end - p.start;
-        if (uint256(p.priorDuration) + 72 hours > 90 days) revert PauseLimitReached(action);
-        p.start = uint64(block.timestamp);
-        p.end = p.start + 72 hours;
-        p.ratified = false;
-        emit Paused(action, p.end);
+        PoolControls.pause(pauses[action], action);
     }
 
     /// @inheritdoc ICohortPool
     function ratifyPause(Action action, uint64 until) external nonReentrant syncFailure onlyRole(RATIFIER_ROLE) {
-        PauseWindow storage p = pauses[action];
-        if (!isPaused(action) || until <= p.end || until > block.timestamp + 30 days) revert InvalidDates();
-        if (uint256(p.priorDuration) + until - p.start > 90 days) revert PauseLimitReached(action);
-        p.ratified = true;
-        p.end = until;
-        emit PauseRatified(action, until);
+        PoolControls.ratify(pauses[action], action, until);
     }
 
     /// @inheritdoc ICohortPool
@@ -659,11 +639,7 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712, Nonc
         }
         _validTarget(newWallet);
         _requireEmpty(newWallet);
-        id = ++recoveryCount;
-        recoveries[id] = Recovery(oldWallet, newWallet, uint64(block.timestamp + 7 days), 0, _useNonce(oldWallet));
-        pending[oldWallet] = id;
-        pending[newWallet] = id;
-        emit RecoveryProposed(id, oldWallet, newWallet);
+        return PoolControls.propose(recovery, oldWallet, newWallet, _useNonce(oldWallet));
     }
 
     function _requireEmpty(address h) private view {
@@ -674,18 +650,6 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712, Nonc
         for (uint8 i; i < 3; ++i) if (_balance(h, i) != 0) revert RecoveryTargetNotEmpty(h);
     }
 
-    function _proposal(uint256 id) private view returns (Recovery storage r) {
-        r = recoveries[id];
-        if (r.expires == 0) revert RecoveryNotFound(id);
-        if (block.timestamp >= r.expires) revert RecoveryExpired(id);
-    }
-
-    function _clearRecovery(uint256 id, Recovery memory r) private {
-        delete pending[r.oldWallet];
-        delete pending[r.newWallet];
-        delete recoveries[id];
-    }
-
     /// @inheritdoc ICohortPool
     function approveRecovery(uint256 id, uint256 deadline, bytes calldata signature)
         external
@@ -693,37 +657,21 @@ contract CohortPool is ICohortPool, AccessControl, ReentrancyGuard, EIP712, Nonc
         syncFailure
         onlyRole(RECOVERY_APPROVER_ROLE)
     {
-        Recovery storage r = _proposal(id);
-        if (r.executable != 0) revert RecoveryNotReady(id);
-        if (block.timestamp > deadline) revert SignatureExpired();
-        bytes32 digest =
-            _hashTypedDataV4(keccak256(abi.encode(RECOVERY_TYPEHASH, r.oldWallet, r.newWallet, r.nonce, deadline)));
-        if (!SignatureChecker.isValidSignatureNow(r.newWallet, digest, signature)) revert InvalidSignature();
-        r.expires += 23 days; // Approved proposals expire 30 days after creation.
-        r.executable = uint64(block.timestamp + 48 hours);
-        emit Frozen(r.oldWallet, true);
-        emit RecoveryApproved(id, r.executable);
+        PoolControls.approve(recovery, id, deadline, signature, _domainSeparatorV4());
     }
 
     /// @inheritdoc ICohortPool
     function cancelRecovery(uint256 id) external nonReentrant syncFailure {
         if (!hasRole(GUARDIAN_ROLE, msg.sender)) _checkRole(RECOVERY_ADMIN_ROLE);
-        Recovery memory r = _proposal(id);
-        _clearRecovery(id, r);
-        if (r.executable != 0) emit Frozen(r.oldWallet, false);
-        emit RecoveryCancelled(id);
+        PoolControls.cancel(recovery, id);
     }
 
     /// @inheritdoc ICohortPool
     function executeRecovery(uint256 id) external nonReentrant syncFailure {
-        Recovery memory r = _proposal(id);
-        if (r.executable == 0 || block.timestamp < r.executable) revert RecoveryNotReady(id);
-        address from = r.oldWallet;
-        address to = r.newWallet;
+        (address from, address to) = PoolControls.consume(recovery, id);
         _validTarget(to);
         _requireEmpty(to);
         _moveWallet(from, to);
-        _clearRecovery(id, r);
         for (uint8 i; i < 3; ++i) {
             uint256 units = _balance(from, i);
             if (units != 0) PoolToken(pool.tokens[i]).recoveryTransfer(from, to, units);

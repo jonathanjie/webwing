@@ -2,6 +2,7 @@
 pragma solidity 0.8.28;
 
 import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
+import {ISanctionsList} from "./interfaces/ISanctionsList.sol";
 import {IEligibilityRegistry} from "./interfaces/IEligibilityRegistry.sol";
 
 /// @title Expiring wallet eligibility
@@ -11,8 +12,12 @@ contract EligibilityRegistry is AccessControl, IEligibilityRegistry {
     bytes32 public constant ELIGIBILITY_ROLE = keccak256("ELIGIBILITY_ROLE");
     mapping(address => uint64) public eligibleUntil;
 
-    constructor(address admin, address eligibilityAdmin) {
+    /// @inheritdoc IEligibilityRegistry
+    address public immutable sanctionsList;
+
+    constructor(address admin, address eligibilityAdmin, address sanctionsList_) {
         if (admin == address(0) || eligibilityAdmin == address(0)) revert ZeroAddress();
+        sanctionsList = sanctionsList_;
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
         _grantRole(ELIGIBILITY_ROLE, eligibilityAdmin);
     }
@@ -44,6 +49,13 @@ contract EligibilityRegistry is AccessControl, IEligibilityRegistry {
 
     /// @inheritdoc IEligibilityRegistry
     function isEligible(address wallet) public view returns (bool) {
-        return eligibleUntil[wallet] > block.timestamp;
+        if (eligibleUntil[wallet] <= block.timestamp) return false;
+        if (sanctionsList == address(0)) return true;
+        if (sanctionsList.code.length == 0) return false;
+        try ISanctionsList(sanctionsList).isSanctioned(wallet) returns (bool sanctioned) {
+            return !sanctioned;
+        } catch {
+            return false;
+        }
     }
 }

@@ -77,6 +77,11 @@ export const cohortPoolAbi = [
             "name": "tokenSymbolPrefix",
             "type": "string",
             "internalType": "string"
+          },
+          {
+            "name": "confirmationGrace",
+            "type": "uint64",
+            "internalType": "uint64"
           }
         ]
       },
@@ -430,6 +435,19 @@ export const cohortPoolAbi = [
     ],
     "outputs": [],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "confirmationGrace",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -932,6 +950,13 @@ export const cohortPoolAbi = [
         "internalType": "uint64"
       }
     ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "recordFailure",
+    "inputs": [],
     "outputs": [],
     "stateMutability": "nonpayable"
   },
@@ -2706,6 +2731,11 @@ export const eligibilityRegistryAbi = [
         "name": "eligibilityAdmin",
         "type": "address",
         "internalType": "address"
+      },
+      {
+        "name": "sanctionsList_",
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "stateMutability": "nonpayable"
@@ -2889,6 +2919,19 @@ export const eligibilityRegistryAbi = [
     ],
     "outputs": [],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "sanctionsList",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",

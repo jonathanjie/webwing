@@ -4,6 +4,7 @@ pragma solidity 0.8.28;
 import {Deployment} from "./Deploy.s.sol";
 import {ICohortPool} from "../src/interfaces/ICohortPool.sol";
 import {IEligibilityRegistry} from "../src/interfaces/IEligibilityRegistry.sol";
+import {MockSanctionsList} from "../test/mocks/MockSanctionsList.sol";
 import {MockUSDT} from "../test/mocks/MockUSDT.sol";
 
 contract Devnet is Deployment {
@@ -14,7 +15,7 @@ contract Devnet is Deployment {
         return vm.addr(vm.deriveKey(TEST_MNEMONIC, index));
     }
 
-    /// @notice Seed a local chain. Date overrides are absolute Unix timestamps in seconds.
+    /// @notice Seed a local chain. Date overrides are absolute Unix timestamps. The shared params loader reads confirmationGrace in seconds.
     function run() external {
         require(block.chainid == 31337 && msg.sender == account(0), "local anvil deployer only");
         Params memory p = load("deploy/params/devnet.json", true);
@@ -23,6 +24,7 @@ contract Devnet is Deployment {
         vm.startBroadcast();
         MockUSDT cash = new MockUSDT();
         p.config.usdt = address(cash);
+        p.sanctionsList = address(new MockSanctionsList());
         ICohortPool pool = deployPool(p);
         address[] memory eligible = new address[](4);
         uint64[] memory expiries = new uint64[](4);
