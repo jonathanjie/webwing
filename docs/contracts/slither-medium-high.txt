@@ -1,0 +1,85 @@
+'forge clean' running (wd: /Users/jonathanjie/Documents/workspace/WebWing)
+'forge config --json' running
+'forge build --build-info --deny never --skip ./contracts/test/** ./contracts/script/** --force' running (wd: /Users/jonathanjie/Documents/workspace/WebWing)
+INFO:Detectors:
+Detector: weak-prng
+CohortPool._earned(uint256,uint256,uint256) (contracts/src/CohortPool.sol#222-231) uses a weak PRNG: "remainder %= WAD (contracts/src/CohortPool.sol#230)" 
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#weak-PRNG
+INFO:Detectors:
+Detector: reentrancy-balance
+Reentrancy in CohortPool.claim() (contracts/src/CohortPool.sol#476-510):
+	External call allowing reentrancy:
+	- PoolToken(pool.tokens[i]).burn(msg.sender,units) (contracts/src/CohortPool.sol#490)
+	Balance read before the call:
+	- units = _balance(msg.sender,i) (contracts/src/CohortPool.sol#486)
+	Possible stale balance used after the call in a condition:
+	- paid == 0 && burned == 0 (contracts/src/CohortPool.sol#495)
+		- stale variable `burned`
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities
+INFO:Detectors:
+Detector: incorrect-equality
+CohortPool._requireLock() (contracts/src/CohortPool.sol#301-303) uses a dangerous strict equality:
+	- pool.lockedInAt == 0 (contracts/src/CohortPool.sol#302)
+CohortPool.claim() (contracts/src/CohortPool.sol#476-510) uses a dangerous strict equality:
+	- burn = resolved || pool.funded[1] == pool.owed[1] && pool.funded[2] == pool.owed[2] && pool.funded[3] == pool.owed[3] (contracts/src/CohortPool.sol#481-482)
+CohortPool.claim() (contracts/src/CohortPool.sol#476-510) uses a dangerous strict equality:
+	- burned != 0 && pool.totalMinted == pool.totalAccepted && pool.supply[0] == 0 && pool.supply[1] == 0 && pool.supply[2] == 0 (contracts/src/CohortPool.sol#502-503)
+CohortPool.poolInfo() (contracts/src/CohortPool.sol#167-174) uses a dangerous strict equality:
+	- info.stage == Stage.SettlementFailed && ! failed (contracts/src/CohortPool.sol#170)
+CohortPool.stage() (contracts/src/CohortPool.sol#157-164) uses a dangerous strict equality:
+	- pool.lockedInAt == 0 (contracts/src/CohortPool.sol#160)
+CohortPool.subscribe(uint256,bool) (contracts/src/CohortPool.sol#253-273) uses a dangerous strict equality:
+	- pool.totalAccepted == pool.cap (contracts/src/CohortPool.sol#269)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#dangerous-strict-equalities
+INFO:Detectors:
+Detector: reentrancy-no-eth
+Reentrancy in CohortPool.claim() (contracts/src/CohortPool.sol#476-510):
+	External calls:
+	- _mintHolder(msg.sender) (contracts/src/CohortPool.sol#480)
+		- PoolToken(pool.tokens[i]).mint(h,amount) (contracts/src/CohortPool.sol#341)
+	- PoolToken(pool.tokens[i]).burn(msg.sender,units) (contracts/src/CohortPool.sol#490)
+	State variables written after the call(s):
+	- pool.supply[i] -= units (contracts/src/CohortPool.sol#489)
+	CohortPool.pool (contracts/src/CohortPool.sol#29) can be used in cross function reentrancies:
+	- CohortPool._balance(address,uint8) (contracts/src/CohortPool.sol#152-154)
+	- CohortPool.constructor(ICohortPool.Config,ICohortPool.Roles) (contracts/src/CohortPool.sol#87-128)
+	- CohortPool.entitlementPerToken(uint8) (contracts/src/CohortPool.sol#212-220)
+	- CohortPool.poolInfo() (contracts/src/CohortPool.sol#167-174)
+	- CohortPool.stage() (contracts/src/CohortPool.sol#157-164)
+	- CohortPool.tierOf(uint256) (contracts/src/CohortPool.sol#201-204)
+	- CohortPool.token(uint8) (contracts/src/CohortPool.sol#191-193)
+	- pool.surplus += holderReserve - settledUnclaimed (contracts/src/CohortPool.sol#505)
+	CohortPool.pool (contracts/src/CohortPool.sol#29) can be used in cross function reentrancies:
+	- CohortPool._balance(address,uint8) (contracts/src/CohortPool.sol#152-154)
+	- CohortPool.constructor(ICohortPool.Config,ICohortPool.Roles) (contracts/src/CohortPool.sol#87-128)
+	- CohortPool.entitlementPerToken(uint8) (contracts/src/CohortPool.sol#212-220)
+	- CohortPool.poolInfo() (contracts/src/CohortPool.sol#167-174)
+	- CohortPool.stage() (contracts/src/CohortPool.sol#157-164)
+	- CohortPool.tierOf(uint256) (contracts/src/CohortPool.sol#201-204)
+	- CohortPool.token(uint8) (contracts/src/CohortPool.sol#191-193)
+	- _settle(msg.sender,i) (contracts/src/CohortPool.sol#485)
+		- w.checkpoint[i] = rate (contracts/src/CohortPool.sol#321)
+		- w.fraction = fraction (contracts/src/CohortPool.sol#322)
+		- w.accrued += gain (contracts/src/CohortPool.sol#323)
+	CohortPool.wallets (contracts/src/CohortPool.sol#46) can be used in cross function reentrancies:
+	- CohortPool.accepted(address) (contracts/src/CohortPool.sol#196-198)
+	- CohortPool.claimable(address) (contracts/src/CohortPool.sol#234-250)
+	- CohortPool.holderInfo(address) (contracts/src/CohortPool.sol#177-188)
+	- w.accrued = 0 (contracts/src/CohortPool.sol#496)
+	CohortPool.wallets (contracts/src/CohortPool.sol#46) can be used in cross function reentrancies:
+	- CohortPool.accepted(address) (contracts/src/CohortPool.sol#196-198)
+	- CohortPool.claimable(address) (contracts/src/CohortPool.sol#234-250)
+	- CohortPool.holderInfo(address) (contracts/src/CohortPool.sol#177-188)
+	- w.claimed += paid (contracts/src/CohortPool.sol#497)
+	CohortPool.wallets (contracts/src/CohortPool.sol#46) can be used in cross function reentrancies:
+	- CohortPool.accepted(address) (contracts/src/CohortPool.sol#196-198)
+	- CohortPool.claimable(address) (contracts/src/CohortPool.sol#234-250)
+	- CohortPool.holderInfo(address) (contracts/src/CohortPool.sol#177-188)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-2
+INFO:Detectors:
+Detector: uninitialized-local
+CohortPool.depositRedemption(uint256).costs (contracts/src/CohortPool.sol#421) is a local variable never initialized
+CohortPool.confirmSettlement(uint64,uint64).remainder (contracts/src/CohortPool.sol#399) is a local variable never initialized
+CohortPool.claim().burned (contracts/src/CohortPool.sol#483) is a local variable never initialized
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#uninitialized-local-variables
+INFO:Slither:. analyzed (38 contracts with 64 detectors), 12 result(s) found

@@ -1,0 +1,41 @@
+{
+  "network": "example-mainnet",
+  "usdt": "REPLACE_USDT",
+  "cap": "350000000000",
+  "minimum": "1000000000",
+  "tierFloors": [
+    "1000000000",
+    "25000000000",
+    "100000000000"
+  ],
+  "factors": [
+    "1058300524425836236",
+    "1072380529476360830",
+    "1086278049120021572"
+  ],
+  "floorFactor": "1034408043278860046",
+  "deadline": 1797177600,
+  "latestSettlementTime": 1798387200,
+  "maxRecoveryCosts": "10500000000",
+  "settlementRecipient": "REPLACE_SETTLEMENT_RECIPIENT",
+  "reconciliationAddress": "REPLACE_RECONCILIATION_ADDRESS",
+  "tokenNamePrefix": "WebWing SkyWeb Cohort 1",
+  "tokenSymbolPrefix": "WWSW1",
+  "timelockDelay": 172800,
+  "roles": {
+    "timelockProposers": [
+      "REPLACE_GOVERNANCE_SAFE"
+    ],
+    "timelockCancellers": [
+      "REPLACE_INDEPENDENT_CANCELLER"
+    ],
+    "operator": "REPLACE_OPERATOR",
+    "authoriser": "REPLACE_AUTHORISER",
+    "administrator": "REPLACE_ADMINISTRATOR",
+    "guardian": "REPLACE_GUARDIAN",
+    "ratifier": "REPLACE_RATIFIER",
+    "recoveryAdmin": "REPLACE_RECOVERYADMIN",
+    "recoveryApprover": "REPLACE_RECOVERYAPPROVER",
+    "eligibilityAdmin": "REPLACE_ELIGIBILITYADMIN"
+  }
+}

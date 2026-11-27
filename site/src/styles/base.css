@@ -1,0 +1,121 @@
+/* Shared by every WebWing page: type, navigation, buttons, labels, status tags, footer. */
+* { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--nav-height) + 16px); }
+body {
+  margin: 0;
+  overflow-x: clip;
+  background: var(--silk);
+  color: var(--ink);
+  font: 17px/1.6 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+a { color: inherit; }
+img, svg { display: block; }
+h1, h2, h3 { margin: 0; font-family: var(--serif); font-weight: 400; letter-spacing: -0.015em; }
+p { margin: 0; }
+.wrap { width: min(1280px, 100% - 2 * var(--gutter)); margin-inline: auto; }
+.mono { font-family: var(--mono); font-size: 0.86em; }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: 12px; top: -80px; z-index: 50; background: var(--silk); padding: 10px 14px; }
+.skip:focus { top: 10px; }
+:focus-visible { outline: 2px solid var(--capital); outline-offset: 3px; }
+
+/* ------------------------------------------------------------ navigation */
+.nav {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 30;
+  height: var(--nav-height);
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 0 var(--gutter);
+  background: color-mix(in srgb, var(--silk) 96%, transparent);
+  border-bottom: 1px solid var(--rule);
+  transition: background-color 0.4s ease, border-color 0.4s ease, color 0.4s ease;
+}
+.nav.on-dark { background: color-mix(in srgb, var(--night) 95%, transparent); border-color: var(--rule-night); color: var(--ink-night); }
+.brand { display: flex; align-items: center; gap: 11px; text-decoration: none; white-space: nowrap; }
+.wordmark { font-family: var(--serif); font-size: 25px; font-weight: 600; letter-spacing: -0.025em; line-height: 1; }
+.by { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); letter-spacing: 0.02em; margin-left: 4px; }
+.nav.on-dark .by { color: var(--ink-night-soft); }
+.links { display: flex; gap: clamp(16px, 2.2vw, 32px); margin-left: auto; }
+.links a { text-decoration: none; font-size: 15px; white-space: nowrap; }
+.links a:hover, .links a[aria-current] { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+
+/* The mark: solid tapered wings, a W of bracing wires and one amber node. */
+.mark { flex: none; }
+.mark .mark-wing { fill: currentColor; }
+.mark .mark-wire { fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linejoin: miter; stroke-miterlimit: 8; }
+.mark .mark-capital { fill: var(--capital); stroke: var(--silk); stroke-width: 1.3; }
+.nav.on-dark .mark .mark-capital, .footer .mark .mark-capital { stroke: var(--night); }
+
+/* ------------------------------------------------------------ buttons */
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 22px;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  font: 500 15px/1 var(--sans);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+.button-primary { background: var(--action); color: var(--silk); }
+.button-primary:hover { background: #2a3270; }
+.button-quiet { border-color: #c9c0ac; color: var(--ink); }
+.button-quiet:hover { border-color: var(--ink); }
+.nav .button { height: 40px; padding: 0 18px; }
+.nav.on-dark .button-primary, .button-on-dark { background: var(--ink-night); color: var(--night); }
+.nav.on-dark .button-primary:hover, .button-on-dark:hover { background: #fff; }
+
+/* ------------------------------------------------------------ labels and status tags */
+.label {
+  margin-bottom: 18px;
+  font: 500 12px/1.4 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--vein);
+}
+/* A status tag sits next to every figure. Its border style repeats the line rule: dashed = proposed, solid = settled. */
+.status {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  font: 500 10px/1 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.status-proposed, .status-illustrative { color: var(--pending); border-style: dashed; }
+.status-pending { color: var(--pending); border-style: dotted; }
+.status-open { color: var(--open); border-style: dashed; }
+.status-evidenced { color: var(--evidenced); }
+
+/* ------------------------------------------------------------ footer */
+.footer { background: var(--night); color: var(--ink-night-soft); border-top: 1px solid var(--rule-night); }
+.footer-inner { display: grid; grid-template-columns: auto 1fr auto; gap: 40px; align-items: start; padding: 40px 0 48px; }
+.footer .brand { color: var(--ink-night); }
+.footer p { font-size: 13px; line-height: 1.6; max-width: 62ch; }
+.footer .mono { font-size: 12px; white-space: nowrap; }
+.footer-papers { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.footer-papers a { color: var(--ink-night); font-size: 14px; text-decoration: none; border-bottom: 1px solid var(--rule-night); }
+.footer-papers a:hover { border-color: var(--capital-night); }
+.footer-papers a span { margin-left: 8px; font: 11px var(--mono); color: var(--ink-night-soft); }
+@media (max-width: 820px) { .footer-inner { grid-template-columns: 1fr; gap: 18px; } }
+
+@media (max-width: 820px) {
+  .links { display: none; }
+  .nav { gap: 16px; }
+  .nav .button { margin-left: auto; }
+  .by { display: none; }
+}

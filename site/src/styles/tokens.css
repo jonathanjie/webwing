@@ -1,0 +1,40 @@
+/* WebWing design tokens. The rules behind them are in DESIGN-LANGUAGE.md.
+   Scene colours in src/theme.ts mirror these values; keep the two in step. */
+:root {
+  /* Grounds */
+  --silk: #f5f1e8;        /* paper: the light ground */
+  --silk-deep: #ece6d8;   /* a panel on the paper */
+  --night: #0f1330;       /* the dark ground: the story, the parties, the closing band */
+  --night-raised: #171c40;
+
+  /* Ink */
+  --ink: #1b2147;         /* text and structure on silk */
+  --ink-soft: #565b7a;    /* secondary text on silk */
+  --ink-night: #e9e6dc;   /* text on night */
+  --ink-night-soft: #a3a7c4;
+  --vein: #3b4373;        /* lattice lines */
+  --rule: #ddd6c5;        /* hairline rules on silk */
+  --grid-minor: rgba(59, 67, 115, 0.06); /* the drafting grid behind the hero flyer */
+  --grid-major: rgba(59, 67, 115, 0.12);
+  --rule-night: rgba(233, 230, 220, 0.14);
+
+  /* Meaning: each colour has one job (see "Colour" in DESIGN-LANGUAGE.md) */
+  --capital: #c8862a;         /* capital that exists: filled cells, cash, funded holdings */
+  --capital-night: #e0a240;
+  --capital-wash: #f1dfc0;
+  --pending: #8c8fa3;         /* proposed or pending: dashed lines, grey tags */
+  --evidenced: #2f6b5a;       /* a fact backed by a document */
+  --open: #9a4a3a;            /* an open term: not yet settled */
+  --action: #1b2147;          /* buttons are ink, never amber */
+
+  /* Type */
+  --serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --sans: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  /* Space */
+  --nav-height: 68px;
+  --gutter: clamp(16px, 4vw, 64px);
+  --measure: 34rem;
+  --radius: 3px;
+}

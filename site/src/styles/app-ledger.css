@@ -1,0 +1,32 @@
+.app-ledger { max-width: 880px; margin: 0; min-width: 0; }
+.ledger-head { padding-bottom: 24px; margin-bottom: 24px; border-bottom: 1px solid var(--rule); }
+.ledger-head .label { margin-bottom: 12px; }
+.ledger-head h1 { font-size: clamp(36px, 4.2vw, 56px); line-height: 1.02; letter-spacing: -0.028em; }
+.ledger-head [data-wallet] { margin-top: 16px; color: var(--ink-soft); }
+.ledger-head [data-wallet] strong { color: var(--ink); font-weight: 500; }
+.ledger-positions { display: grid; gap: 16px; }
+.ledger-positions .position-figure > span { color: var(--capital); }
+.ledger-positions .position-figure { font-size: clamp(32px, 5vw, 44px); }
+.ledger-positions .position .button-quiet { background: transparent; border-color: var(--ink); }
+.ledger-positions .position .button-quiet:hover:not(:disabled) { background: var(--silk-deep); }
+.ledger-positions .submit { margin-top: 12px; }
+.ledger-transfer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.ledger-transfer label, .ledger-transfer p { grid-column: 1 / -1; }
+.ledger-transfer label { display: grid; gap: 6px; font-size: 14px; color: var(--ink-soft); }
+.ledger-transfer input { width: 100%; min-width: 0; padding: 12px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--silk-deep); color: var(--ink); font: 14px var(--mono); }
+.ledger-transfer input:focus { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ledger-transfer .button { justify-content: center; }
+.ledger-transfer .field-help { margin: 0; }
+.ledger-transfer .field-help:empty { display: none; }
+.ledger-table .ledger-hash, .ledger-mobile-hash { font-family: var(--mono); color: var(--ink-soft); font-size: 12px; }
+.ledger-table .ledger-hash { text-align: right; padding-right: 0; padding-left: 16px; }
+.ledger-mobile-hash { display: none; }
+@media (max-width: 720px) {
+  .ledger-positions .position { padding: 18px 16px; }
+  .ledger-table.schedule th:nth-child(2), .ledger-table.schedule td:nth-child(2) { display: table-cell; }
+  .ledger-table.schedule .ledger-hash { display: none; }
+  .ledger-table.schedule td, .ledger-table.schedule th { font-size: 12px; padding-right: 8px; }
+  .ledger-table.schedule .num { padding-right: 0; white-space: normal; }
+  .ledger-unit, .ledger-mobile-hash { display: block; }
+  .ledger-mobile-hash { margin-top: 4px; font-size: 10px; overflow-wrap: anywhere; }
+}
