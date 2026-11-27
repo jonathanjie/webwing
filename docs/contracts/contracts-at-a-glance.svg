@@ -1,0 +1,197 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" font-family="IBM Plex Sans, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">WebWing contracts at a glance</title>
+  <desc id="d">Three contracts. CohortPool holds investor USDT in escrow, releases it to the fund with two keys, takes the payment back, and pays claims in a fixed order. Three PoolTokens (Kite, Glider, Flyer) are minted at lock-in and every transfer is checked by the pool. EligibilityRegistry, with an optional sanctions oracle, says who may hold tokens. Five role pairs control the pool. The lower panel shows the lifecycle, its two failure exits and the payment order.</desc>
+  <defs>
+    <pattern id="minor" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" fill="none" stroke="#3b4373" stroke-opacity="0.05"/></pattern>
+    <pattern id="major" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="url(#minor)"/><path d="M60 0H0V60" fill="none" stroke="#3b4373" stroke-opacity="0.10"/></pattern>
+    <marker id="in" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#1b2147"/></marker>
+    <marker id="out" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#c8862a"/></marker>
+    <marker id="stp" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#565b7a"/></marker>
+    <marker id="ext" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#9a4a3a"/></marker>
+    <marker id="chk" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#8c8fa3"/></marker>
+    <style>
+      .serif { font-family: Newsreader, Georgia, serif; fill: #1b2147; }
+      .mono { font-family: "IBM Plex Mono", Menlo, monospace; letter-spacing: 0.06em; }
+      .soft { fill: #565b7a; }
+      .ink { fill: #1b2147; }
+      .card { fill: #fbf9f4; stroke: #1b2147; stroke-width: 1.2; }
+      .shadow { fill: #1b2147; fill-opacity: 0.08; }
+      .quiet { fill: #fbf9f4; stroke: #ddd6c5; stroke-width: 1; }
+      .money-in { stroke: #1b2147; stroke-width: 1.6; fill: none; }
+      .money-out { stroke: #c8862a; stroke-width: 1.8; fill: none; }
+      .check { stroke: #8c8fa3; stroke-width: 1.2; stroke-dasharray: 5 4; fill: none; }
+      .step { stroke: #565b7a; stroke-width: 1.3; fill: none; }
+      .exit { stroke: #9a4a3a; stroke-width: 1.4; fill: none; }
+      .label { font-size: 12.5px; }
+      .amber { fill: #9a6418; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="1000" fill="#f5f1e8"/>
+  <rect width="1200" height="1000" fill="url(#major)"/>
+  <rect x="16" y="16" width="1168" height="968" fill="none" stroke="#1b2147" stroke-opacity="0.35"/>
+
+  <!-- Heading -->
+  <text x="40" y="50" class="mono soft" font-size="11">WEBWING · SKYWEB BOND POOL, COHORT 1 · EVM CONTRACTS</text>
+  <text x="40" y="84" class="serif" font-size="30">Three contracts. One pool. Money only moves on fixed paths.</text>
+
+  <!-- ===================================================== Panel A: who holds what, who calls what -->
+  <text x="40" y="124" class="mono soft" font-size="11">A · WHO HOLDS THE MONEY, WHO CALLS WHAT</text>
+
+  <!-- EligibilityRegistry and the optional sanctions oracle -->
+  <rect x="452" y="146" width="296" height="58" class="shadow" transform="translate(3 3)"/>
+  <rect x="452" y="146" width="296" height="58" class="card"/>
+  <text x="600" y="170" class="serif" font-size="18" text-anchor="middle">EligibilityRegistry</text>
+  <text x="600" y="190" class="mono soft" font-size="10.5" text-anchor="middle">WHO MAY HOLD TOKENS · KYC EXPIRY</text>
+  <rect x="868" y="150" width="232" height="50" fill="none" stroke="#8c8fa3" stroke-dasharray="5 4"/>
+  <text x="984" y="171" class="ink" font-size="13" text-anchor="middle">Sanctions oracle (optional)</text>
+  <text x="984" y="189" class="mono soft" font-size="10" text-anchor="middle">FAILS CLOSED IF IT ERRORS</text>
+  <path d="M748 175H864" class="check" marker-end="url(#chk)"/>
+
+  <!-- Investors -->
+  <rect x="40" y="262" width="200" height="112" class="shadow" transform="translate(3 3)"/>
+  <rect x="40" y="262" width="200" height="112" class="card"/>
+  <text x="140" y="298" class="serif" font-size="21" text-anchor="middle">Investors</text>
+  <text x="140" y="320" class="mono soft" font-size="10.5" text-anchor="middle">ELIGIBLE WALLETS</text>
+  <text x="140" y="348" class="ink" font-size="13" text-anchor="middle">pay USDT, hold pool tokens</text>
+
+  <!-- CohortPool -->
+  <rect x="420" y="236" width="360" height="200" class="shadow" transform="translate(4 4)"/>
+  <rect x="420" y="236" width="360" height="200" class="card" stroke-width="1.6"/>
+  <rect x="420" y="236" width="360" height="6" fill="#c8862a"/>
+  <text x="600" y="276" class="serif" font-size="26" text-anchor="middle">CohortPool</text>
+  <text x="600" y="297" class="mono soft" font-size="10.5" text-anchor="middle">HOLDS THE MONEY · NOT UPGRADEABLE</text>
+  <g class="ink" font-size="13.5">
+    <text x="446" y="328">• Escrow until the 350,000 USDT cap</text>
+    <text x="446" y="352">• Pays in a fixed order  <tspan class="mono soft" font-size="10.5">Waterfall</tspan></text>
+    <text x="446" y="376">• Claims and refunds, pulled by each holder</text>
+    <text x="446" y="400">• Pauses and wallet recovery  <tspan class="mono soft" font-size="10.5">PoolControls</tspan></text>
+  </g>
+  <text x="600" y="424" class="mono soft" font-size="10" text-anchor="middle">NO ROLE CAN SEND MONEY ANYWHERE ELSE</text>
+
+  <!-- Fund -->
+  <rect x="960" y="262" width="200" height="112" class="shadow" transform="translate(3 3)"/>
+  <rect x="960" y="262" width="200" height="112" class="card"/>
+  <text x="1060" y="296" class="serif" font-size="19" text-anchor="middle">Cayman Islands fund</text>
+  <text x="1060" y="318" class="mono soft" font-size="10.5" text-anchor="middle">SETTLEMENT RECIPIENT</text>
+  <text x="1060" y="346" class="ink" font-size="13" text-anchor="middle">buys and holds EGX Bonds</text>
+
+  <!-- Money in (ink) and money out (amber) -->
+  <path d="M240 300H416" class="money-in" marker-end="url(#in)"/>
+  <text x="328" y="291" class="ink label" text-anchor="middle">① subscribe USDT</text>
+  <path d="M420 346H244" class="money-out" marker-end="url(#out)"/>
+  <text x="332" y="368" class="amber label" text-anchor="middle">④ claim · refund</text>
+
+  <path d="M780 300H956" class="money-in" marker-end="url(#in)"/>
+  <text x="868" y="291" class="ink label" text-anchor="middle">② release (two keys)</text>
+  <path d="M960 346H784" class="money-out" marker-end="url(#out)"/>
+  <text x="872" y="368" class="amber label" text-anchor="middle">③ deposit payment</text>
+
+  <!-- Registry checks -->
+  <path d="M600 208V232" class="check" marker-end="url(#chk)"/>
+  <text x="612" y="226" class="soft label">eligible?</text>
+
+  <!-- PoolTokens -->
+  <g>
+    <rect x="420" y="486" width="112" height="72" class="card"/>
+    <text x="476" y="514" class="serif" font-size="19" text-anchor="middle">Kite</text>
+    <text x="476" y="536" class="mono amber" font-size="11" text-anchor="middle">12 % APY</text>
+    <rect x="544" y="486" width="112" height="72" class="card"/>
+    <text x="600" y="514" class="serif" font-size="19" text-anchor="middle">Glider</text>
+    <text x="600" y="536" class="mono amber" font-size="11" text-anchor="middle">15 % APY</text>
+    <rect x="668" y="486" width="112" height="72" class="card"/>
+    <text x="724" y="514" class="serif" font-size="19" text-anchor="middle">Flyer</text>
+    <text x="724" y="536" class="mono amber" font-size="11" text-anchor="middle">18 % APY</text>
+    <text x="600" y="578" class="mono soft" font-size="10.5" text-anchor="middle">POOLTOKEN × 3 · ERC-20 · TRANSFERABLE · CLASS RATE STAYS WITH THE TOKEN</text>
+  </g>
+  <path d="M560 436V482" class="money-in" marker-end="url(#in)"/>
+  <text x="552" y="465" class="ink label" text-anchor="end">mint at lock-in · burn when paid</text>
+  <path d="M640 486V440" class="check" marker-end="url(#chk)"/>
+  <text x="648" y="465" class="soft label">every transfer checked</text>
+
+  <!-- Roles -->
+  <text x="40" y="626" class="mono soft" font-size="11">ROLES · EACH PAIR MUST BE TWO DIFFERENT HOLDERS, FOR LIFE</text>
+  <g font-size="12.5">
+    <rect x="40" y="638" width="212" height="62" class="quiet"/>
+    <text x="52" y="662" class="ink" font-weight="600">Timelock · 48 h</text>
+    <text x="52" y="684" class="soft">grants roles; resolves the pool</text>
+    <rect x="267" y="638" width="212" height="62" class="quiet"/>
+    <text x="279" y="662" class="ink" font-weight="600">Operator + Authoriser</text>
+    <text x="279" y="684" class="soft">release cash: both must act</text>
+    <rect x="494" y="638" width="212" height="62" class="quiet"/>
+    <text x="506" y="662" class="ink" font-weight="600">Administrator</text>
+    <text x="506" y="684" class="soft">confirm or fail settlement</text>
+    <rect x="721" y="638" width="212" height="62" class="quiet"/>
+    <text x="733" y="662" class="ink" font-weight="600">Guardian + Ratifier</text>
+    <text x="733" y="684" class="soft">pause one action, time-limited</text>
+    <rect x="948" y="638" width="212" height="62" class="quiet"/>
+    <text x="960" y="662" class="ink" font-weight="600">Recovery admin + approver</text>
+    <text x="960" y="684" class="soft">lost wallet; new wallet must sign</text>
+  </g>
+
+  <!-- ===================================================== Panel B: lifecycle and payment order -->
+  <line x1="40" y1="726" x2="1160" y2="726" stroke="#1b2147" stroke-opacity="0.25"/>
+  <text x="40" y="752" class="mono soft" font-size="11">B · LIFECYCLE · EVERY STALL HAS AN EXIT</text>
+
+  <g font-size="14">
+    <rect x="40" y="770" width="168" height="50" class="card"/>
+    <text x="124" y="800" class="ink" text-anchor="middle" font-weight="600">Subscribing</text>
+    <rect x="290" y="770" width="168" height="50" class="card"/>
+    <text x="374" y="800" class="ink" text-anchor="middle" font-weight="600">Locked in</text>
+    <rect x="540" y="770" width="168" height="50" class="card"/>
+    <text x="624" y="800" class="ink" text-anchor="middle" font-weight="600">Active · term</text>
+    <rect x="790" y="770" width="168" height="50" class="card"/>
+    <text x="874" y="800" class="ink" text-anchor="middle" font-weight="600">Payment due</text>
+    <rect x="1040" y="770" width="120" height="50" class="card"/>
+    <text x="1100" y="800" class="ink" text-anchor="middle" font-weight="600">Resolved</text>
+  </g>
+  <g class="soft" font-size="11.5" text-anchor="middle">
+    <path d="M208 795H286" class="step" marker-end="url(#stp)"/><text x="249" y="787">cap reached</text>
+    <path d="M458 795H536" class="step" marker-end="url(#stp)"/><text x="499" y="787">confirmed</text>
+    <path d="M708 795H786" class="step" marker-end="url(#stp)"/><text x="749" y="787">month six</text>
+    <path d="M958 795H1036" class="step" marker-end="url(#stp)"/><text x="999" y="787">resolve()</text>
+  </g>
+
+  <!-- Failure exits -->
+  <path d="M124 820V876" class="exit" marker-end="url(#ext)"/>
+  <rect x="40" y="880" width="208" height="86" fill="#fbf9f4" stroke="#9a4a3a"/>
+  <text x="52" y="902" fill="#9a4a3a" font-size="14" font-weight="600">Missed cap</text>
+  <text x="52" y="922" class="soft" font-size="12">deadline passes below cap</text>
+  <text x="52" y="942" class="amber" font-size="12">refund any time · never expires</text>
+
+  <path d="M374 820V876" class="exit" marker-end="url(#ext)"/>
+  <rect x="270" y="880" width="300" height="86" fill="#fbf9f4" stroke="#9a4a3a"/>
+  <text x="282" y="902" fill="#9a4a3a" font-size="14" font-weight="600">Settlement failed</text>
+  <text x="282" y="922" class="soft" font-size="12">cash not out by the deadline, or not confirmed in</text>
+  <text x="282" y="938" class="soft" font-size="12">the grace period (fails by default; anyone can trigger)</text>
+  <text x="282" y="954" class="amber" font-size="12">holders are owed principal</text>
+
+  <!-- Payment order -->
+  <text x="610" y="866" class="mono soft" font-size="10.5">EACH DEPOSIT FILLS, IN ORDER</text>
+  <g font-size="12.5">
+    <rect x="610" y="878" width="118" height="44" class="quiet"/>
+    <text x="669" y="897" class="ink" text-anchor="middle">Recovery costs</text>
+    <text x="669" y="913" class="soft" text-anchor="middle" font-size="11">capped</text>
+    <path d="M728 900H740" class="money-out" marker-end="url(#out)"/>
+    <rect x="744" y="878" width="118" height="44" class="quiet"/>
+    <text x="803" y="897" class="ink" text-anchor="middle">Principal</text>
+    <text x="803" y="913" class="soft" text-anchor="middle" font-size="11">all classes</text>
+    <path d="M862 900H874" class="money-out" marker-end="url(#out)"/>
+    <rect x="878" y="878" width="134" height="44" class="quiet"/>
+    <text x="945" y="897" class="ink" text-anchor="middle">Floor return</text>
+    <text x="945" y="913" class="soft" text-anchor="middle" font-size="11">7 % APY</text>
+    <path d="M1012 900H1024" class="money-out" marker-end="url(#out)"/>
+    <rect x="1028" y="878" width="132" height="44" class="quiet"/>
+    <text x="1094" y="897" class="ink" text-anchor="middle">Return above</text>
+    <text x="1094" y="913" class="soft" text-anchor="middle" font-size="11">the floor, by class</text>
+  </g>
+  <text x="610" y="946" class="soft" font-size="12">Claiming early or late pays the same. A blocked payment stays with its owner.</text>
+
+  <!-- Key (panel A) -->
+  <g font-size="12" class="soft">
+    <text x="40" y="500" class="mono" font-size="10.5">KEY</text>
+    <path d="M40 520H74" class="money-in"/><text x="84" y="524">money in</text>
+    <path d="M40 544H74" class="money-out"/><text x="84" y="548">money out</text>
+    <path d="M40 568H74" class="check"/><text x="84" y="572">check only, no money moves</text>
+  </g>
+</svg>

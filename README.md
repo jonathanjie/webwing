@@ -24,6 +24,8 @@ Publish only the contents of `dist/` if an external host is selected.
 
 ## Contracts and live dapp
 
+At a glance: [docs/contracts/contracts-at-a-glance.svg](docs/contracts/contracts-at-a-glance.svg) (PNG beside it).
+
 Spec and records: [docs/contracts/SPEC.md](docs/contracts/SPEC.md) (build spec and decisions), [REVIEW.md](docs/contracts/REVIEW.md), [ANALYSIS.md](docs/contracts/ANALYSIS.md), [OWNER-DECISIONS.md](docs/contracts/OWNER-DECISIONS.md), [MAINNET-CHECKLIST.md](docs/contracts/MAINNET-CHECKLIST.md).
 
 - Contracts: `contracts/src` (CohortPool, PoolToken, EligibilityRegistry; frozen interfaces in `contracts/src/interfaces`). Tools: Foundry (`brew install foundry`), OpenZeppelin 5.6.1 from npm, forge-std in `lib/`.

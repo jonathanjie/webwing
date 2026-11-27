@@ -1,5 +1,7 @@
 # WebWing contracts and live dapp: build spec
 
+Overview diagram: [contracts-at-a-glance.svg](contracts-at-a-glance.svg).
+
 Status: v1 for build (27 Nov 2026). Source of rules: white paper v0.4, Sections 6, 12, 13 and 14 (`docs/whitepaper/WebWing_White_Paper_v0.4.md`). Where this spec and the paper differ, the paper wins; report the difference.
 
 ## 0. Goal and what "mainnet ready" means here
