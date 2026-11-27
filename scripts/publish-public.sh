@@ -29,25 +29,29 @@ trap 'rm -rf "$export_dir"' EXIT
 git archive HEAD | tar -x -C "$export_dir"
 for path in "${PRIVATE_PATHS[@]}"; do rm -rf "${export_dir:?}/$path"; done
 
-# Guard: no confidential term may leave the machine. Binary files (PDF, images) are checked as text too.
-node - "$export_dir" "$REPO_ROOT/private/banned-words.json" <<'NODE'
+# Guard: no confidential term may leave the machine. Text files are checked; binary files (PDF, images) are
+# skipped, so their Markdown sources must be clean.
+node - "$export_dir" "$REPO_ROOT/private/banned-words.json" "$MESSAGE" <<'NODE'
 const { readFileSync, readdirSync, statSync } = require("node:fs");
 const { join } = require("node:path");
-const [root, rulesFile] = process.argv.slice(2);
+const [root, rulesFile, message] = process.argv.slice(2);
 const rules = JSON.parse(readFileSync(rulesFile, "utf8")).banned.map(({ pattern, flags }) => new RegExp(pattern, flags));
-// Code uses these words in harmless ways; only prose files are checked for the word "rating".
-const codeExtensions = /\.(sol|ts|mjs|js|json|css|lock|sh)$/;
+// Known harmless hits, each tied to one file and one rule pattern. Keep this list short and specific.
+const allowed = JSON.parse(readFileSync(rulesFile, "utf8")).allowed ?? [];
+const isAllowed = (file, rule) => allowed.some((entry) => entry.file === file && entry.pattern === rule.source);
 const hits = [];
+for (const rule of rules) if (rule.test(message)) hits.push(`commit message: ${rule} matched`);
 const walk = (dir) => {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) { walk(path); continue; }
     if (/\.(png|jpe?g|pdf|docx|xlsx|woff2?)$/i.test(name)) continue;
     const text = readFileSync(path, "utf8");
+    const file = path.slice(root.length + 1);
     for (const rule of rules) {
-      if (codeExtensions.test(name) && rule.source.includes("rating")) continue;
+      if (isAllowed(file, rule)) continue;
       const match = text.match(rule);
-      if (match) hits.push(`${path.slice(root.length + 1)}: ${rule} matched "${match[0]}"`);
+      if (match) hits.push(`${file}: ${rule} matched "${match[0]}"`);
     }
   }
 };
@@ -67,6 +71,7 @@ if ! git ls-files --stage lib/forge-std | grep -q '^160000'; then
   git submodule add --force https://github.com/foundry-rs/forge-std lib/forge-std >/dev/null
   git -C lib/forge-std checkout -q v1.11.0
 fi
+git config http.postBuffer 524288000 # images and PDFs exceed the default HTTP buffer
 git add -A
 if git diff --cached --quiet; then echo "Nothing new to publish."; exit 0; fi
 git -c user.name="$AUTHOR_NAME" -c user.email="$AUTHOR_EMAIL" commit -q -m "$MESSAGE"
