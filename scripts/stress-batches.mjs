@@ -1,19 +1,10 @@
 /** Local-only, cold transaction measurements on the serialized Base testnet fixture. */
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import {
-  createPublicClient, encodeFunctionData, erc20Abi, getAddress, http, keccak256, toHex,
-} from "viem";
+import { encodeFunctionData, erc20Abi, getAddress, keccak256, toHex } from "viem";
+import record from "../deployments/testnet/84532.json" with { type: "json" };
+import { blockLimit, localId, withReplica } from "./testnet/replica.mjs";
 import { cohortPoolAbi, eligibilityRegistryAbi } from "../site/src/app/chain/abi.ts";
 
-const root = fileURLToPath(new URL("../", import.meta.url));
-const read = file => JSON.parse(readFileSync(join(root, file)));
-const record = read("deployments/testnet/84532.json");
 const { parameters: p, deployer: source, contracts } = record;
 const { operator, authoriser, administrator, eligibilityAdmin } = p.roles;
 const pool = contracts.CohortPool.address;
@@ -34,70 +25,16 @@ const amounts = secondary ? [cap] : tiers.map(tier => BigInt(p.tierFloors[tier])
 const holdings = names.map((_, i) => tiers.filter(t => t === i).length);
 const subtotal = n => amounts.slice(0, n).reduce((a, b) => a + b, 0n);
 const txLimit = 2 ** 24;
-const blockLimit = 120_000_000;
 const pageSize = 64;
 const deposited = 1_000_000_000_000n;
 const payees = Array.from({ length: secondary ? 1025 : count }, (_, i) =>
   getAddress("0x" + keccak256(toHex(`WebWing local load holder ${i}`)).slice(-40)));
 const holders = payees.slice(0, count);
-const localId = 31337;
 assert.equal(record.chainId, 84532);
 assert.equal(minimum, BigInt(p.tierFloors[0]));
 assert.equal(subtotal(count), cap);
-const alloc = read("deployments/.stress/84532.json");
-for (const { address, runtimeHash } of Object.values(contracts)) {
-  assert.equal(keccak256(alloc[address.toLowerCase()].code), runtimeHash, address);
-}
-for (const address of [source, ...payees, eligibilityAdmin, operator, authoriser, administrator]) {
-  assert(!alloc[address.toLowerCase()]);
-  alloc[address.toLowerCase()] = { balance: toHex(10n ** 20n) };
-}
-const genesis = {
-  config: { chainId: localId }, timestamp: toHex(Date.parse(record.poolTimestamp) / 1000),
-  baseFeePerGas: "0x0", gasLimit: toHex(blockLimit), alloc,
-};
-const folder = mkdtempSync(join(tmpdir(), "webwing-gas-"));
-const path = join(folder, "genesis.json");
-writeFileSync(path, JSON.stringify(genesis), { mode: 0o600 });
-const node = spawn("anvil", [
-  "--host", "127.0.0.1", "--port", "0", "--no-cors", "--accounts", "0", "--auto-impersonate",
-  "--chain-id", String(localId), "--gas-limit", String(blockLimit), "--hardfork", "osaka",
-  "--enable-tx-gas-limit", "--init", path,
-], { stdio: ["ignore", "pipe", "pipe"], env: { PATH: process.env.PATH, HOME: folder, NO_COLOR: "1" } });
-const stop = () => node.kill("SIGTERM");
-process.once("exit", stop);
-function ready() {
-  return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error("Local Anvil startup timeout")), 15000);
-    let output = "";
-    const inspect = chunk => {
-      output += chunk.toString();
-      const host = output.match(/Listening on (127\.0\.0\.1:\d+)\s/);
-      if (host) {
-        clearTimeout(timeout);
-        node.stdout.off("data", inspect);
-        resolve("http://" + host[1]);
-      }
-    };
-    node.stdout.on("data", inspect);
-    node.stderr.on("data", text => process.stderr.write(text));
-    node.once("error", reject);
-    node.once("exit", () => { clearTimeout(timeout); reject(new Error("Local Anvil exited before startup")); });
-  });
-}
 
-async function exercise(endpoint) {
-  // The endpoint always comes from this script's ephemeral loopback child, never an environment variable.
-  const client = createPublicClient({ transport: http(endpoint, {
-    retryCount: 0, fetchOptions: { redirect: "error" },
-  }) });
-  const rpc = (method, ...params) => client.request({ method, params });
-  const version = await rpc("web3_clientVersion");
-  assert.match(version, /^anvil\//i);
-  assert.equal(await client.getChainId(), localId);
-  const env = await rpc("anvil_nodeInfo");
-  assert.equal(env.hardFork, "Osaka");
-  assert.equal(Number(env.environment.gasLimit), blockLimit);
+async function exercise({ client, rpc, version, env }) {
   const readCall = (address, abi, functionName, args = []) =>
     client.readContract({ address, abi, functionName, args });
   const balance = address => readCall(cash, erc20Abi, "balanceOf", [address]);
@@ -236,15 +173,5 @@ async function exercise(endpoint) {
   };
 }
 
-try {
-  const result = await exercise(await ready());
-  console.log(JSON.stringify(result, (_, v) => typeof v === "bigint" ? v.toString() : v, 2));
-} finally {
-  if (node.pid && node.exitCode === null && !node.signalCode) {
-    const closed = once(node, "close");
-    stop();
-    await closed;
-  }
-  process.off("exit", stop);
-  rmSync(folder, { recursive: true, force: true });
-}
+const result = await withReplica([source, ...payees, eligibilityAdmin, operator, authoriser, administrator], exercise);
+console.log(JSON.stringify(result, (_, v) => typeof v === "bigint" ? v.toString() : v, 2));

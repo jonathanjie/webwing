@@ -41,6 +41,10 @@ contract BaseStateTest is Test {
         address registry = _contract("EligibilityRegistry");
         _contract("PoolControls");
         assertEq(IMinDelay(timelock).getMinDelay(), 2 days);
+        assertTrue(IAccessControl(timelock).hasRole(0, timelock));
+        _role(timelock, "PROPOSER_ROLE", "timelockProposers[0]");
+        _role(timelock, "EXECUTOR_ROLE", "timelockProposers[0]");
+        _role(timelock, "CANCELLER_ROLE", "timelockCancellers[0]");
         assertTrue(IAccessControl(pool).hasRole(0, timelock));
         assertTrue(IAccessControl(pool).hasRole(keccak256("RESOLVER_ROLE"), timelock));
         assertTrue(IAccessControl(registry).hasRole(0, timelock));

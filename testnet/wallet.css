@@ -1,0 +1,26 @@
+#ww-lab{color:#10283c;background:#f6f0e5;position:relative;z-index:26;font:14px/1.4 "IBM Plex Sans",system-ui,sans-serif}
+#ww-lab .lab-inner{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:13px var(--gutter,20px);max-width:1500px;margin:auto}
+#ww-lab .lab-name{display:grid;gap:3px;margin-right:auto}
+#ww-lab .lab-name b{font-weight:600;font-size:16px}
+#ww-lab .lab-name span{color:#526372;font-size:13px}
+#ww-lab label{display:flex;align-items:center;gap:10px}
+#ww-lab button,#ww-lab select,#ww-lab summary{border:1px solid #b6a684;min-height:40px;padding:8px 12px;color:inherit;background:transparent;font:inherit;border-radius:4px;cursor:pointer}
+#ww-lab select{background:white}
+#ww-lab button:hover,#ww-lab summary:hover{background:white}
+#ww-lab .lab-steps{display:flex;gap:8px;flex-wrap:wrap}
+#ww-lab .lab-steps button:first-child{background:#103248;color:white;border-color:#103248}
+#ww-lab .lab-steps button:first-child:hover{background:#194862}
+#ww-lab :focus-visible{outline:3px solid #826133;outline-offset:2px}
+#ww-lab .lab-help{position:absolute;top:100%;right:var(--gutter,20px);width:min(94vw,440px);padding:22px;border:1px solid #b6a684;background:#fff;max-height:64vh;overflow:auto}
+#ww-lab h2{font:400 25px var(--serif,serif)}
+#ww-lab .lab-help p{margin:12px 0}
+#ww-lab code{display:block;font:12px/1.5 var(--mono,monospace);overflow-wrap:anywhere;user-select:all}
+#ww-lab #lab-message:not(:empty){padding:10px var(--gutter,20px)}
+@media(max-width:760px){
+  #ww-lab .lab-inner{gap:8px;padding-block:12px}
+  #ww-lab .lab-name{width:100%}
+  #ww-lab label{width:100%;justify-content:space-between}
+  #ww-lab .lab-steps:not(:empty){width:100%}
+  #ww-lab .lab-steps button{flex:1;padding:6px;min-height:44px}
+  #ww-lab .lab-help{right:3vw}
+}

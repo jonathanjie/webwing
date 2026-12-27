@@ -1,0 +1,95 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { readFileSync } from "node:fs";
+import { chromium } from "playwright";
+import { html, serve } from "../../scripts/testnet/console.mjs";
+import { rehearse } from "../../scripts/testnet/rehearse.mjs";
+import { json } from "../../scripts/testnet/read.mjs";
+
+test("replay real receipts through all four branches and render every checkpoint without a wallet", { timeout: 90000 }, async t => {
+  const rehearsals = await rehearse();
+  assert.equal(rehearsals.length, 23);
+  assert.equal(new Set(rehearsals.map(r=>r.stage)).size,7);
+  assert.equal(rehearsals.find(r=>r.id==="paid").cash.surplus,10000002n);
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+  t.after(()=>browser.close());
+  const errors = [];
+  const page = await browser.newPage({acceptDownloads:true});
+  page.on("pageerror", err => errors.push(err.message));
+  await page.addInitScript(()=>Object.defineProperty(window,"ethereum",{get(){throw new Error("Read-only report tried to access a wallet");}}));
+  const documentUrl = "https://local.test/";
+  // Use the actual locally generated file, or a fresh offline rehearsal with no public requests.
+  const report = process.env.WEBWING_REPORT ? readFileSync(process.env.WEBWING_REPORT,"utf8") : html({rehearsals});
+  await page.route("**/*", async route => {
+    if (route.request().url()===documentUrl) return route.fulfill({body:report,contentType:"text/html"});
+    errors.push("Unexpected external request");return route.abort();
+  });
+  await page.goto(documentUrl);
+  await page.evaluate(()=>document.fonts.ready);
+  if (await page.locator("[data-source=base]").isVisible()) {
+    await page.locator("[data-source=base]").click();
+    assert.match(await page.locator("#scope").innerText(),/BASE SEPOLIA/i);
+    assert.equal(await page.locator("#drill").isVisible(),false);
+    await page.getByRole("button",{name:"Local rehearsal"}).click();
+  }
+  for (const width of [320,390,660,768,960,1024,1440]) {
+    await page.setViewportSize({width,height:890});
+    const verified = await page.evaluate(()=>{
+      const seen = new Set(), issues = [];
+      const path = document.getElementById("path");
+      const select = document.getElementById("scenario");
+      for (const route of path.options) {
+        path.value=route.value;
+        path.dispatchEvent(new Event("change"));
+        for (const point of select.options) {
+          select.value=point.value;
+          select.dispatchEvent(new Event("change"));
+          seen.add(point.value);
+          for (const tab of document.querySelectorAll("[data-view]")) {
+            tab.click();
+            if (document.documentElement.scrollWidth>innerWidth||!document.querySelector("#view h2")||
+              document.getElementById("view").textContent.match(/undefined|NaN|USDT/)||
+              document.querySelector("#view a[href]")) {
+              issues.push([point.value,tab.dataset.view,document.documentElement.scrollWidth]);
+            }
+          }
+        }
+      }
+      return {count:seen.size,issues:issues.slice(0,8)};
+    });
+    assert.equal(verified.count,23);
+    assert.deepEqual(verified.issues,[],String(width));
+  }
+  await page.selectOption("#path","Full repayment");
+  await page.selectOption("#scenario","paid");
+  await page.locator("[data-view=cash]").click();
+  assert.match(await page.locator("#view").innerText(),/379,221\.753535/);
+  const saved = page.waitForEvent("download");
+  await page.locator("#download").click();
+  const file = await saved;
+  assert.match(file.suggestedFilename(),/webwing-paid-/);
+  const csv = readFileSync(await file.path(),"utf8");
+  assert.match(csv,/Net cash,10\.000002/);
+  assert.match(csv,/Payments to holders,-379221\.753535/);
+  await page.click("#next");
+  assert.match(await page.locator("#alerts").innerText(),/timelock/);
+  await page.click("#next");
+  assert.equal(await page.locator("#next").isDisabled(),true);
+  assert.equal(await page.locator("#stage").innerText(),"Resolved");
+  await page.click("#back");
+  await page.click("#jump");
+  assert.equal(await page.locator("[data-view=checks]").getAttribute("aria-pressed"),"true");
+  assert.deepEqual(errors,[]);
+});
+
+test("the loopback viewer accepts only its two read routes and cannot submit transactions",async t=>{
+  const server = serve({ base:{ height:1n },rehearsals:[] }, async()=>{throw new Error("No RPC during tests")});
+  t.after(()=>server.close());
+  await once(server,"listening");
+  const url = "http://127.0.0.1:"+server.address().port;
+  assert.equal((await fetch(url+"/snapshot")).status,200);
+  assert.equal((await fetch(url+"/snapshot",{method:"POST"})).status,403);
+  assert.equal((await fetch(url+"/other")).status,404);
+  assert.equal(await (await fetch(url+"/snapshot")).text(),json({height:1n}));
+});

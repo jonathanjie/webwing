@@ -1,0 +1,259 @@
+// Browser-side rendering for a fixed testnet snapshot or a manually refreshed loopback session.
+(() => {
+  const el = id => document.getElementById(id);
+  const { base, rehearsals, lab, server } = JSON.parse(el("measurements").textContent);
+  const byId = new Map(rehearsals.map(r => [r.id, r]));
+  const beforeRelease = ["funding", "locked", "paused", "released"];
+  const paths = {
+    "Full repayment": [...beforeRelease, "active", "maturing", "instalment", "trade", "funded", "paid", "scheduled", "resolved"],
+    "Missed target": ["funding", "closing", "missed", "refunds"],
+    "Partial release": [...beforeRelease, "release-due", "failure", "partial", "recovered"],
+    "Unconfirmed settlement": [...beforeRelease, "due", "grace", "last", "expired"],
+  };
+  const format = new Intl.NumberFormat("en-US");
+  const date = new Intl.DateTimeFormat("en-GB", { day:"numeric", month:"short", year:"numeric", timeZone:"UTC" });
+  function time(seconds, exact = false) {
+    const d = new Date(Number(seconds) * 1000);
+    return date.format(d) + " · " + d.toISOString().slice(11, exact ? 19 : 16) + " UTC";
+  }
+  function money(value) {
+    const n = BigInt(value);
+    const abs = n < 0n ? -n : n;
+    const fraction = String(abs % 1000000n).padStart(6,"0");
+    return (n < 0n ? "−" : "") + format.format(abs / 1000000n) + "." +
+      (fraction.endsWith("0000") ? fraction.slice(0,2) : fraction);
+  }
+  const number = x => format.format(BigInt(x));
+  const total = list => list.reduce((n,x) => n + BigInt(x), 0n);
+  const short = hash => hash.slice(0,8) + "…" + hash.slice(-6);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+  const explorer = (path, label) => `<a href="https://base-sepolia.blockscout.com/${esc(path)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
+  const soft = str => `<span class="note">${esc(str)}</span>`;
+  const row = (label, value, cls = "") => `<div class="row ${cls}"><dt>${esc(label)}</dt><dd>${value}</dd></div>`;
+  const panel = (title, body, side = "") => `<section class="panel"><div class="heading"><h2>${esc(title)}</h2>${side}</div>${body}</section>`;
+  const grid = (left,right) => `<div class="grid"><div class="stack">${left}</div><div class="stack">${right}</div></div>`;
+  const unit = '<span class="mono">TEST USDC</span>';
+  const heading = (title, detail) => `<div class="panel callout"><div class="eyebrow">${esc(title)}</div>${detail}</div>`;
+  const branch = () => paths[el("path").value];
+  let live = base;
+  let session = lab;
+  let local = !base;
+  let view = "summary";
+  let refreshError = "";
+  const current = () => session || (local ? byId.get(el("scenario").value) : live);
+
+  function balance(s) {
+    const c = s.cash;
+    return panel("Cash reconciliation", `<dl>
+      ${row("Escrow", money(c.escrow))}
+      ${row("Reserved for holders", money(c.reserve))}
+      ${row("Unpaid recovery costs", money(c.unpaidCosts))}
+      ${row("Recorded surplus", money(c.surplus))}
+      ${row("Ledger balance", money(c.expected), "total")}
+      ${row("USDC in the pool", money(c.usdc))}
+      ${row("Difference", money(c.difference), BigInt(c.difference) === 0n ? "good" : "bad")}
+      </dl>`, unit);
+  }
+  const labels = ["Kite","Glider","Flyer"];
+  function issuance(s) {
+    return panel("Token issuance", `<table>
+      <thead><tr><th>Class</th><th>Issued</th><th>Outstanding</th></tr></thead>
+      <tbody>${labels.map((name,i)=>`<tr><td>${name}</td><td>${money(s.book.minted[i])}</td><td>${money(s.supply[i])}</td></tr>`).join("")}
+      <tr class="total"><td>Total</td><td>${money(s.info.totalMinted)}</td><td>${money(total(s.supply))}</td></tr></tbody>
+      </table><p class="hint">${money(s.unissued)} accepted units still await issuance. Paid and burned units remain in the issued total.</p>`, '<span class="mono">UNITS</span>');
+  }
+  function dates(s) {
+    const x = s.info;
+    const items = [["Subscription close",x.deadline],["Settlement deadline",x.latestSettlementTime]];
+    if (s.confirmationCutoff) items.push(["Confirmation cutoff",s.confirmationCutoff]);
+    if (+x.valueDate) items.push(["Value date",x.valueDate],["Maturity",x.maturity]);
+    const next = s.next ? `<div class="keydate"><strong>${time(s.next.at)}</strong><span>${esc(s.next.name)} · next deadline</span></div>` : "";
+    const list = items.filter(([name]) => name !== s.next?.name);
+    return panel("Key dates", next + `<dl>${list.map(([name, t]) => row(name,time(t))).join("")}</dl>`);
+  }
+
+  const descriptions = {
+    funding:"Two test subscribers have funded the pool. Subscriptions remain open until the deadline or full funding.",
+    closing:"The remaining room cannot be counted as subscribed. At the deadline this pool will switch to refunds.",
+    missed:"The target was missed. Holders can individually claim the USDC they deposited.",
+    refunds:"Both test subscribers received the full amount originally accepted. Escrow is empty.",
+    locked:"The pool hit its cap. All three classes now need to be issued before the administrator can confirm settlement.",
+    paused:"The guardian paused releases and the ratifier extended the pause. Escrow stays in the pool.",
+    released:"The operator released 140,000 test USDC after separate approval. The rest remains in escrow.",
+    "release-due":"The remaining release has not occurred. One second later the pool will enter failed settlement.",
+    failure:"Only the unreleased 210,000 test USDC is immediately available. The ledger records the change even before the first recovery transaction.",
+    partial:"All three holders collected 60% of principal. The remaining 40% depends on recovery.",
+    recovered:"The remaining 140,000 arrived 90 days later. All holders recovered principal, with no investment return.",
+    due:"The full amount has left escrow. The administrator still needs to confirm the purchase and dates.",
+    grace:"The full amount was released. The administrator can still confirm within the 30-day grace period.",
+    last:"This is the final eligible second for confirmation. After this boundary the principal-only rules apply.",
+    expired:"The entire subscription was released. The pool now owes principal only and has no funds to pay it.",
+    active:"The administrator confirmed full settlement for a 182-day term. The recorded payment schedule does not represent cash received.",
+    maturing:"One hour remains. Reconcile the issuer payment with the administrator before recording any deposits.",
+    instalment:"The first deposit funds 1,250 in recovery costs and 40% of principal. The cost recipient has yet to withdraw.",
+    trade:"The seller received 6,000 in accrued principal after transferring 5,000 Kite units. Future payments on those units belong to the buyer.",
+    funded:"The remaining repayment has arrived. A deliberate 10 USDC excess is recorded separately as surplus.",
+    paid:"Four holders received their full calculated payments. A rounding remainder of 0.000002 joins the 10 USDC excess.",
+    scheduled:"The reconciliation address received all surplus. One resolution was cancelled and its replacement entered the 48-hour timelock.",
+    resolved:"The timelock executed resolution after the full delay. All tokens are burned and the pool has no remaining cash.",
+  };
+  function note(s) {
+    if (session) return heading("Local wallet lab", `<div class="headline">${s.checks.filter(c=>c.ok).length} of ${s.checks.length} checks passed</div>
+      <p>These figures reflect the test wallets in your current session. Refresh after each action to see its effect on the pool.</p>
+      <p>Resetting the lab restores the opening balances. Save a CSV first if you need a record.</p>`);
+    if (s.local) return heading("Local rehearsal", `<div class="headline">${esc(s.title)}</div><p>${esc(descriptions[s.id])}</p>`);
+    return heading("Base Sepolia · Read only", `<div class="headline">${s.checks.filter(c=>c.ok).length} of ${s.checks.length} checks passed</div>
+      <p>Base and PublicNode agreed on the pool and USDC balance at block <b>${number(s.height)}</b>. This snapshot can change as later blocks arrive.</p>
+      <p>Only eligible test wallets can subscribe. The minimum is <b>${money(s.info.minimum)} test USDC</b>.</p>`);
+  }
+  function summary(s) {
+    const x = s.info;
+    const percent = Number(BigInt(x.totalAccepted) * 10000n / BigInt(x.cap)) / 100;
+    const metric = (key, val, detail) => `<div class="metric"><span class="eyebrow">${key}</span><div class="number">${val}</div><div class="hint">${detail}</div></div>`;
+    const main = `<div class="panel metrics">${metric("Accepted · test USDC",
+      `<div class="amounts">${money(x.totalAccepted)} ${soft(percent + "% of target")}</div>`,
+      `<div class="track"><span style="width:${Math.max(0,Math.min(100,percent))}%"></span></div><div style="margin-top:6px">Target ${money(x.cap)}</div>`)}
+      ${metric("Pool balance",money(s.cash.usdc),"Test USDC held on chain")}
+      ${metric("Paid to holders",money(s.book.paid),number(s.book.counts.Claimed ?? 0)+" claims · excludes refunds")}</div>`;
+    return main + grid(balance(s)+issuance(s), dates(s)+note(s));
+  }
+
+  const lines = [
+    ["Subscriptions","subscribed",1],["Refunds","refunded",-1],["Released for settlement","released",-1],
+    ["Redemption deposits","deposited",1],["Recovery costs paid","costs",-1],["Payments to holders","paid",-1],["Surplus transferred","swept",-1],
+  ];
+  const tranches = ["Recovery costs","Principal","Floor return","Additional return"];
+  function ledger(s) {
+    const movement = panel("Cash movements", `<dl>${lines.map(([label,key,sign])=>
+      row(label,money(BigInt(s.book[key])*BigInt(sign)))).join("")}${row("Net cash",money(s.cash.expected),"total")}</dl>`,unit);
+    const schedule = panel("Payment order", `<table>
+      <thead><tr><th>Priority</th><th>Owed</th><th>Funded</th><th class="narrowHide">Remaining</th></tr></thead>
+      <tbody>${tranches.map((label,i)=>`<tr><td>${label}</td><td>${money(s.info.owed[i])}</td><td>${money(s.info.funded[i])}</td>
+        <td class="narrowHide">${money(s.outstanding[i])}</td></tr>`).join("")}</tbody></table>
+      <p class="hint">${money(total(s.outstanding))} test USDC remains unfunded. Funding includes cash already withdrawn by recipients.</p>`,unit);
+    return grid(movement+schedule,balance(s)+note(s));
+  }
+  function activity(s) {
+    if (!s.recent.length) return grid(panel("Activity", `<p class="note">No pool operations were recorded between deployment and block ${number(s.height)}. Expected roles are verified under Checks.</p>`),note(s));
+    const rows = s.recent.map(event => {
+      const description = event.name.replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase();
+      const name = description.charAt(0).toUpperCase() + description.slice(1);
+      const amount = event.amount != null ? money(event.amount) + (event.name === "TokensMinted" || event.name === "Transfer" ? " units" : " USDC") : event.action || "—";
+      const ref = s.local ? short(event.hash) : explorer("tx/"+event.hash,short(event.hash));
+      return `<tr><td>${esc(name)}<small>${esc(event.source)} · ${number(event.block)}</small></td>
+        <td>${esc(amount)}</td><td class="narrowHide"><span class="mono">${ref}</span></td></tr>`;
+    }).join("");
+    return panel("Activity", `<p class="note">${s.local ? "Local receipts are specific to this rehearsal." : "Public receipts open in Base Sepolia Blockscout."}
+      Showing the latest ${s.recent.length} operational events. Deployment and token approvals are excluded.</p>
+      <table class="history"><thead><tr><th>Event and block</th><th>Amount or action</th><th class="narrowHide">Receipt</th></tr></thead><tbody>${rows}</tbody></table>`);
+  }
+  function controls(s) {
+    const checks = panel("Reconciliation checks", `<dl>${s.checks.map(({label,ok})=>row(label,
+      `<strong class="${ok?"good":"bad"}">${ok?"Passed":"Review"}</strong>`,"check")).join("")}</dl>
+      <p class="hint">These checks cover on-chain records. They cannot confirm custody, legal ownership or signer independence.</p>`);
+    const origin = panel("Source record", `<dl>
+      ${row("Chain",s.local ? "Local Anvil · 31337" : "Base Sepolia · 84532")}
+      ${row("Cash asset","Test USDC · 6 decimals")}
+      ${row("Source block", number(s.deploymentBlock))}
+      ${row("Observed block", number(s.height))}
+      ${row("USDC transfers",number(s.book.cashTransfers))}
+      ${row("Governance delay", Number(s.delay)/3600+" hours")}
+      ${row("Scheduled operations",number(s.book.scheduled))}
+      ${row("Confirmation grace",Number(s.grace)/86400+" days")}
+      ${row("Pauses",esc(s.pauses.join(", ")) || "None")}
+      ${row("Sanctions oracle",s.screening ? "Configured" : "Off for this test")}
+      </dl><p class="hint">Pool address</p><div class="address">${s.local ? esc(s.pool) : explorer("address/"+s.pool,s.pool)}</div>
+      <p class="hint">Block hash</p><div class="address">${esc(s.hash)}</div>`);
+    return grid(checks,origin+note(s));
+  }
+
+  const views = { summary, cash:ledger, events:activity, checks:controls };
+  function render() {
+    const s = current();
+    const scope = session ? "Local wallet lab · Synthetic test USDC" : local ? "Local rehearsal · Synthetic test USDC" : "Base Sepolia · Testnet snapshot";
+    el("scope").textContent = scope;
+    el("stage").textContent = s.stage;
+    el("timestamp").textContent = (local ? "Simulated " : "As of ") + time(s.timestamp,true);
+    el("drill").hidden = !local || !!session;
+    el("refresh").hidden = (local && !session) || !server;
+    el("error").hidden = (local && !session) || !refreshError;
+    el("error").textContent = refreshError;
+    document.querySelectorAll("[data-source]").forEach(b => {
+      b.setAttribute("aria-pressed",String(b.dataset.source === (local ? "local" : "base")));
+      b.hidden = b.dataset.source === "base" ? !live : !rehearsals.length;
+    });
+    document.querySelector(".modes").hidden = !!session;
+    document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===view)));
+    if (local && !session) {
+      const i = branch().indexOf(s.id);
+      el("step").textContent = (i+1) + " of " + branch().length;
+      el("back").disabled = i === 0;
+      el("next").disabled = i === branch().length-1;
+    }
+    const ref = local ? "Local block " + number(s.height) : explorer("block/"+s.height,"Block "+number(s.height));
+    const tone = s.alerts.some(a=>a.severity==="urgent")?"urgent":s.alerts.length?"warning":"";
+    const flag = s.alerts.length ? s.alerts.length + (s.alerts.length===1?" alert":" alerts") : s.checks.length+" checks passed";
+    el("context").innerHTML = `<span class="mono">${ref} · ${local ? "LOCAL DATA" : "CHAIN 84532"}</span>
+      <button type="button" class="${tone}" id="jump">${tone ? "!" : "✓"} ${flag} →</button>`;
+    el("jump").onclick = () => el("views").querySelector('[data-view="checks"]').click();
+    el("alerts").innerHTML = s.alerts.map(a=>`<p class="${a.severity==="urgent" ? "urgent":""}">${esc(a.message)}</p>`).join("");
+    el("view").innerHTML = views[view](s);
+    el("feedback").textContent = scope + ". " + (s.title || s.stage) + ". " + flag;
+  }
+
+  function fill(selected) {
+    const options = branch().map((id,i)=>new Option((i+1)+" · "+byId.get(id).title,id));
+    el("scenario").replaceChildren(...options);
+    el("scenario").value = selected || branch()[0];
+  }
+  if (byId.size) {
+    for (const label of Object.keys(paths)) el("path").append(new Option(label,label));
+    fill("instalment");
+  }
+  document.querySelectorAll("[data-source]").forEach(b=>b.onclick=()=>{local=b.dataset.source==="local";render()});
+  document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{view=b.dataset.view;render()});
+  el("path").onchange=()=>{fill();render()};
+  el("scenario").onchange=render;
+  for (const [button,step] of [["back",-1],["next",1]]) {
+    el(button).onclick=()=>{el("scenario").selectedIndex+=step; render()};
+  }
+  el("download").onclick=()=>{
+    const s = current();
+    const label = session ? "wallet-lab" : local ? s.id : "base-sepolia";
+    const rows = [["scenario","chain_id","block","time_utc","item","test_usdc"]];
+    function line(name, v) {
+      rows.push([label,s.chainId,s.height,new Date(Number(s.timestamp)*1000).toISOString(),name,money(v).replaceAll(",","").replace("−","-")]);
+    }
+    lines.forEach(([title,key,sign])=>line(title,BigInt(s.book[key])*BigInt(sign)));
+    line("Net cash",s.cash.expected);
+    line("Pool balance",s.cash.usdc);
+    line("Difference",s.cash.difference);
+    tranches.forEach((t,i)=>{line(t+" owed",s.info.owed[i]);line(t+" funded",s.info.funded[i])});
+    const url = URL.createObjectURL(new Blob([rows.map(r=>r.join(",")).join("\r\n")+"\r\n"],{type:"text/csv;charset=utf-8"}));
+    const a=document.createElement("a");
+    a.href=url;a.download="webwing-"+label+"-"+s.height+".csv";a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
+  };
+  el("refresh").onclick=async()=>{
+    const b = el("refresh");
+    b.disabled=true;b.textContent="Checking…";
+    try {
+      const response=await fetch(session ? "/__replay/report" : "/snapshot",{cache:"no-store",redirect:"error"});
+      if (!response.ok) throw Error();
+      const data=await response.json();
+      if (!data.checks?.length || data.pool!==current().pool) throw Error();
+      if (session) {
+        // A reset intentionally rewinds this local chain.
+        if (data.chainId!==31337 || !data.local) throw Error();
+        session=data;
+      } else {
+        if (data.chainId!==84532 || data.local || Number(data.height)<Number(live.height)) throw Error();
+        live=data;
+      }
+      refreshError="";
+    } catch {
+      refreshError="Refresh failed. The previous snapshot is still shown. Check its time before using the figures.";
+    } finally { b.disabled=false;b.textContent="↻ Refresh";render() }
+  };
+  render();
+})();

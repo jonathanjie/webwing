@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; script-src 'unsafe-inline'; connect-src {{CONNECT}}; base-uri 'none'; form-action 'none'">
+<title>WebWing · Testnet operations</title>
+<style>{{STYLES}}</style>
+</head>
+<body>
+<a class="skip" href="#report">Skip to pool data</a>
+<header>
+  <div class="wrap top">
+    <div class="brand">{{MARK}}WebWing<span>Operations</span></div>
+    <div class="modes" role="group" aria-label="Data source">
+      <button type="button" data-source="base" aria-pressed="true">Base Sepolia</button>
+      <button type="button" data-source="local" aria-pressed="false">Local rehearsal</button>
+    </div>
+  </div>
+  <div class="wrap intro">
+    <div>
+      <div class="eyebrow" id="scope">Testnet only</div>
+      <h1>SkyWeb Bond Pool</h1>
+      <div class="line"><span id="stage"></span><span id="timestamp"></span></div>
+    </div>
+    {{ELEVATION}}
+  </div>
+</header>
+<div id="drill" hidden>
+  <div class="wrap drillRow">
+    <select id="path" aria-label="Rehearsal outcome"></select>
+    <div class="picker">
+      <button type="button" id="back" aria-label="Previous checkpoint">←</button>
+      <select id="scenario" aria-label="Rehearsal checkpoint"></select>
+      <button type="button" id="next" aria-label="Next checkpoint">→</button>
+    </div>
+    <span id="step" class="mono"></span>
+  </div>
+</div>
+<nav aria-label="Pool report">
+  <div class="wrap navrow">
+    <div id="views">
+      <button type="button" data-view="summary" aria-pressed="true">Overview</button>
+      <button type="button" data-view="cash" aria-pressed="false">Ledger</button>
+      <button type="button" data-view="events" aria-pressed="false">Activity</button>
+      <button type="button" data-view="checks" aria-pressed="false">Checks</button>
+    </div>
+    <div class="actions">
+      <button type="button" id="refresh" hidden>↻ Refresh</button>
+      <button type="button" id="download"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1V13m-5-5 5 5 5-5M2 13v5h16v-5"/></svg>Export CSV</button>
+    </div>
+  </div>
+</nav>
+<main class="wrap" id="report">
+  <noscript>This local report requires JavaScript. No wallet is needed.</noscript>
+  <p id="error" role="alert" hidden></p>
+  <div id="context"></div>
+  <div id="alerts" aria-live="polite"></div>
+  <div id="view"></div>
+  <p id="feedback" role="status" class="sr"></p>
+</main>
+<footer class="wrap"><div><strong>Test assets only</strong> · Principal is counted in USDC. The dollar value can change.</div><div>Read-only · No wallet required</div></footer>
+<script id="measurements" type="application/json">{{DATA}}</script>
+<script>{{APP}}</script>
+<script type="text/plain" id="font-licences">{{LICENSES}}</script>
+</body>
+</html>

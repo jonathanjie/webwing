@@ -6,6 +6,8 @@
 
 The [public site](https://webwing.jon-marinachain.chatgpt.site/) is a separate, wallet-free simulation. Its sample USDT figures do not describe on-chain balances. The testnet record stays outside the site's network list. The earlier [Tempo Moderato rehearsal](TEMPO-TESTNET.md) has its own pool and roles.
 
+Use the [testnet lab guide](TESTNET-LAB.md) for a read-only console and disposable local wallets. The lab models obligations in USDC units and reconciles cash transfers against pool events. The dollar value of those units can change.
+
 ## What was deployed
 
 The pool was created on 27 December 2026 at 10:19:13 UTC in block `77224423`. Four transactions deployed the library, timelock, eligibility registry and pool. The pool created Kite, Glider and Flyer in its constructor. All four transactions succeeded. They used 11,681,327 execution gas and cost 0.000070088987538364 test ETH in total, including data fees.
