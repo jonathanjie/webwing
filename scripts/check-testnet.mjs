@@ -2,12 +2,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  createPublicClient, erc20Abi, getAddress, http, keccak256, parseAbi, toHex, zeroAddress, zeroHash,
+  createPublicClient, erc20Abi, getAddress, getContractAddress, http, keccak256, parseAbi, toHex, zeroAddress, zeroHash,
 } from "viem";
-import { tempoModerato as chain } from "viem/chains";
+import { baseSepolia, tempoModerato } from "viem/chains";
 import { cohortPoolAbi, eligibilityRegistryAbi, poolTokenAbi } from "../site/src/app/chain/abi.ts";
 
-const record = JSON.parse(readFileSync(new URL("../deployments/testnet/42431.json", import.meta.url)));
+const chain = [baseSepolia, tempoModerato].find(c => c.id === Number(process.argv[2]));
+assert(chain, "Specify a testnet chain ID (84532 or 42431)");
+const onBase = chain.id === baseSepolia.id;
+const record = JSON.parse(readFileSync(new URL(`../deployments/testnet/${chain.id}.json`, import.meta.url)));
 const { contracts, parameters: p, deployer, poolBlock, chainId } = record;
 const roles = p.roles;
 const pool = contracts.CohortPool.address;
@@ -29,9 +32,11 @@ const admission = read(registry, eligibilityRegistryAbi);
 const asset = read(p.usdt, erc20Abi);
 
 assert.equal(record.testnet && chain.testnet, true);
-assert.equal(chainId, 42431);
+assert.equal(chainId, chain.id);
 assert.equal(await client.getChainId(), chainId);
-assert.equal((await client.getBlock({ blockNumber: 0n })).hash, record.genesisHash);
+// Base's public node prunes early history. Check a reference block as well as the chain ID.
+const anchor = record.referenceBlock ?? { number: 0, hash: record.genesisHash };
+assert.equal((await client.getBlock({ blockNumber: BigInt(anchor.number) })).hash, anchor.hash);
 const block = await client.getBlock({ blockNumber });
 assert.equal(Number(block.timestamp) * 1000, Date.parse(record.poolTimestamp));
 assert.equal(contracts.CohortPool.block, poolBlock);
@@ -39,7 +44,18 @@ assert.equal(Object.keys(contracts).length, 7);
 assert.equal(new Set(Object.values(contracts).map(c => c.address.toLowerCase())).size, 7);
 
 for (const [name, contract] of Object.entries(contracts)) {
-  const { transaction: hash, address, inputHash, runtimeHash, gasUsed } = contract;
+  const { address, runtimeHash } = contract;
+  const child = onBase && classes.includes(name);
+  if (child) {
+    assert.equal(contract.createdBy, pool);
+    assert.equal(contract.transaction, contracts.CohortPool.transaction);
+    assert.equal(contract.block, poolBlock);
+    assert.equal(getContractAddress({ from: pool, nonce: BigInt(classes.indexOf(name) + 1) }), address);
+    assert.equal(keccak256(await client.getCode({ address, blockNumber })), runtimeHash);
+    console.log(`${name}  ${address}  pool creation address and code OK`);
+    continue;
+  }
+  const { transaction: hash, inputHash, gasUsed } = contract;
   const [tx, receipt, code] = await Promise.all([
     client.getTransaction({ hash }), client.getTransactionReceipt({ hash }),
     client.getCode({ address, blockNumber }),
@@ -64,7 +80,10 @@ for (const [name, contract] of Object.entries(contracts)) {
 const info = await cohort("poolInfo");
 assert.equal(getAddress(info.registry), registry);
 assert.equal(getAddress(info.usdt), getAddress(p.usdt));
-assert.equal(await asset("symbol"), "PathUSD");
+assert.equal(getAddress(p.usdt), onBase
+  ? "0x036CbD53842c5426634e7929541eC2318f3dCF7e" : "0x20C0000000000000000000000000000000000000");
+assert.equal(p.assetSymbol, onBase ? "USDC" : "PathUSD");
+assert.equal(await asset("symbol"), p.assetSymbol);
 assert.equal(await asset("decimals"), 6);
 assert.equal(await asset("balanceOf", [pool]), 0n);
 assert.equal(info.stage, 0);
@@ -118,4 +137,4 @@ for (const [i, label] of classes.entries()) {
 console.log(`Block ${poolBlock} verified. Initial balances, roles, eligibility, 48h delay, terms and token links OK.`);
 const head = await client.getBlockNumber();
 const [now, balance] = await Promise.all([cohort("poolInfo", [], head), asset("balanceOf", [pool], head)]);
-console.log(`Current block ${head}. Stage ${now.stage}, accepted ${now.totalAccepted}, minted ${now.totalMinted}, balance ${balance} (test PathUSD base units).`);
+console.log(`Current block ${head}. Stage ${now.stage}, accepted ${now.totalAccepted}, minted ${now.totalMinted}, balance ${balance} (test ${p.assetSymbol} base units).`);

@@ -6,8 +6,8 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {ICohortPool} from "../../contracts/src/interfaces/ICohortPool.sol";
 import {IEligibilityRegistry} from "../../contracts/src/interfaces/IEligibilityRegistry.sol";
 
-/// @dev Opt-in local fork only. No keys, broadcasts, storage overrides or mock contracts.
-contract ModeratoForkTest is Test {
+/// @dev Opt-in local forks only. No keys, public transactions or mock implementations.
+contract CohortForkTest is Test {
     string private manifest;
     ICohortPool private pool;
     IEligibilityRegistry private registry;
@@ -17,14 +17,21 @@ contract ModeratoForkTest is Test {
     uint256[3] private amounts = [uint256(10_000e6), 25_000e6, 315_000e6];
 
     function setUp() public {
-        manifest = vm.readFile("deployments/testnet/42431.json");
-        require(block.chainid == 42431 && block.number == vm.parseJsonUint(manifest, ".poolBlock"), "wrong fork");
+        require(block.chainid == 84532 || block.chainid == 42431, "wrong chain");
+        manifest = vm.readFile(string.concat("deployments/testnet/", vm.toString(block.chainid), ".json"));
+        require(block.number == vm.parseJsonUint(manifest, ".poolBlock"), "wrong fork block");
         source = vm.parseJsonAddress(manifest, ".deployer");
         pool = ICohortPool(vm.parseJsonAddress(manifest, ".contracts.CohortPool.address"));
         ICohortPool.PoolInfo memory info = pool.poolInfo();
         registry = IEligibilityRegistry(info.registry);
         cash = IERC20(info.usdt);
-        assertEq(info.usdt, 0x20C0000000000000000000000000000000000000);
+        if (block.chainid == 84532) {
+            assertEq(info.usdt, 0x036CbD53842c5426634e7929541eC2318f3dCF7e);
+            // Set the source balance on this disposable fork only. USDC's implementation stays intact.
+            deal(address(cash), source, 1_000_000e6);
+        } else {
+            assertEq(info.usdt, 0x20C0000000000000000000000000000000000000);
+        }
         assertEq(info.cap, 350_000e6);
         assertEq(cash.balanceOf(address(pool)), 0);
         assertGe(cash.balanceOf(source), 800_000e6);
@@ -146,6 +153,6 @@ contract ModeratoForkTest is Test {
             paid += expected;
         }
         assertEq(paid + cash.balanceOf(address(pool)), owed);
-        assertLe(owed - paid, 4); // Four base units equal 0.000004 test PathUSD.
+        assertLe(owed - paid, 4); // Both test assets use six decimals.
     }
 }

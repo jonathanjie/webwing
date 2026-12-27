@@ -36,8 +36,8 @@ Sourcify reports exact creation and runtime matches for all seven addresses. Tem
 Run from a checkout containing the source commit above. Use Node 24, Git and `npm ci`. None of these checks requires a wallet, private key or broadcast.
 
 ```sh
-node scripts/check-moderato.mjs
-node scripts/rebuild-moderato.mjs
+node scripts/check-testnet.mjs 42431
+node scripts/rebuild-testnet.mjs 42431
 ```
 
 The first command reads receipts, code and deployment state from [Tempo's testnet RPC](https://rpc.moderato.tempo.xyz), checks the initial role assignments and token bindings, then prints the current stage and balances in base units. Set `NODE_USE_ENV_PROXY=1` if your network requires an environment proxy. The second command runs offline. It needs native `solc` 0.8.28 on the path or installed by Foundry. Set `SOLC` to the binary path if necessary.
@@ -46,9 +46,9 @@ For the four lifecycle tests use Foundry 1.11.0 and the pinned forge-std submodu
 
 ```sh
 git submodule update --init --recursive
-FOUNDRY_TEST=deploy/tempo-moderato forge test --network tempo \
+FOUNDRY_TEST=deploy/testnet forge test --network tempo \
   --fork-url https://rpc.moderato.tempo.xyz --fork-block-number 51019071 \
-  --match-contract ModeratoForkTest -vv
+  --match-contract CohortForkTest -vv
 ```
 
-The [fork tests](../../deploy/tempo-moderato/ModeratoFork.t.sol) run locally against the deployed pool and the chain's PathUSD implementation. They exercise an underfilled refund, a class transfer followed by failed settlement, two instalments of principal, and full settlement through maturity and claims for all three classes. Time advances only on the local fork. The public pool stays untouched.
+The [fork tests](../../deploy/testnet/CohortFork.t.sol) run locally against the deployed pool and the chain's PathUSD implementation. They exercise an underfilled refund, a class transfer followed by failed settlement, two instalments of principal, and full settlement through maturity and claims for all three classes. Time advances only on the local fork. The public pool stays untouched.

@@ -29,7 +29,7 @@ Read the [v0.5 white paper](docs/whitepaper/WebWing_White_Paper_v0.5.md) and [v0
 
 ## Public contract testnet
 
-The [Tempo Moderato deployment](docs/contracts/TEMPO-TESTNET.md) uses faucet-issued test PathUSD on chain 42431. It is separate from the wallet-free demo. [View the pool](https://tempo.com/explorer/address/0x6Fa1Ac2F1b025c8a2Dd56a869c858Ffbb58925EC/?chain=testnet) or [inspect the verified source](https://repo.sourcify.dev/42431/0x6Fa1Ac2F1b025c8a2Dd56a869c858Ffbb58925EC). Do not send funds to these addresses.
+The [Base Sepolia deployment](docs/contracts/BASE-SEPOLIA.md) uses test USDC on chain 84532. [View the pool](https://base-sepolia.blockscout.com/address/0x2a504452e781A2ED5F9E07196bC2cA793238cfea) or [inspect the verified source](https://repo.sourcify.dev/84532/0x2a504452e781A2ED5F9E07196bC2cA793238cfea). Do not send real assets. The wallet-free public demo and the earlier [Tempo Moderato rehearsal](docs/contracts/TEMPO-TESTNET.md) remain separate.
 
 ## Local contract development
 

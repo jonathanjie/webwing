@@ -1,4 +1,4 @@
-/** Reconstruct the seven deployment inputs locally. No RPC, wallet or transaction submission. */
+/** Reconstruct the original deployment inputs locally. No RPC, wallet or transaction submission. */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -8,7 +8,11 @@ import { fileURLToPath } from "node:url";
 import { concatHex, encodeDeployData, getContractAddress, keccak256, zeroHash } from "viem";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const record = JSON.parse(readFileSync(join(root, "deployments/testnet/42431.json")));
+const id = Number(process.argv[2]);
+assert([84532, 42431].includes(id), "Specify a testnet chain ID (84532 or 42431)");
+const record = JSON.parse(readFileSync(join(root, `deployments/testnet/${id}.json`)));
+assert.equal(record.chainId, id);
+const useStagedTokens = id === 42431;
 const { contracts, parameters: p, sourceCommit, deployer } = record;
 const version = record.compiler.split("+")[0];
 const svm = join(homedir(), ".local/share/svm", version, "solc-" + version);
@@ -18,7 +22,7 @@ assert(execFileSync(solc, ["--version"], { encoding: "utf8" }).includes(record.c
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
 const files = git("ls-tree", "-r", "--name-only", sourceCommit, "--", "contracts/src",
   "contracts/script/CohortTimelock.sol").trim().split("\n").filter(f => f.endsWith(".sol"));
-const temp = mkdtempSync(join(tmpdir(), "webwing-moderato-"));
+const temp = mkdtempSync(join(tmpdir(), "webwing-testnet-"));
 function compile() {
   const sources = Object.fromEntries(files.map(f => [f, { content: readFileSync(join(temp, f), "utf8") }]));
   const settings = {
@@ -42,8 +46,13 @@ try {
     writeFileSync(join(temp, file), git("show", sourceCommit + ":" + file));
   }
   original = compile();
-  execFileSync("git", ["apply", join(root, record.constructorPatch)], { cwd: temp });
-  staged = compile();
+  if (useStagedTokens) {
+    execFileSync("git", ["apply", join(root, record.constructorPatch)], { cwd: temp });
+    staged = compile();
+  } else {
+    assert(!record.constructorPatch);
+    staged = original;
+  }
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }
@@ -58,7 +67,7 @@ function instructions(artifact) {
 const api = a => a.abi.filter(item => item.type !== "constructor");
 const offsets = a => Object.values(a.evm.deployedBytecode.immutableReferences)
   .map(group => group.map(ref => [ref.start, ref.length])).sort();
-for (const name of ["CohortPool", "PoolToken"]) {
+for (const name of useStagedTokens ? ["CohortPool", "PoolToken"] : []) {
   const a = original[name], b = staged[name];
   assert(instructions(a) === instructions(b), name + " executable changed");
   assert.deepEqual(api(a), api(b));
@@ -97,9 +106,20 @@ const roles = { ...p.roles, admin, resolver: admin };
 check(1, "CohortTimelock", [p.timelockDelay, roles.timelockProposers, roles.timelockCancellers]);
 check(2, "EligibilityRegistry", [admin, roles.eligibilityAdmin, p.sanctionsList]);
 const classes = ["Kite", "Glider", "Flyer"];
+const config = { ...p, registry: contracts.EligibilityRegistry.address };
 for (const [i, label] of classes.entries()) {
-  check(3 + i, label, [p.tokenNamePrefix + " " + label, p.tokenSymbolPrefix + "-" + label.toUpperCase(),
-    i, contracts.CohortPool.address], staged.PoolToken);
+  const args = [p.tokenNamePrefix + " " + label, p.tokenSymbolPrefix + "-" + label.toUpperCase(), i];
+  if (useStagedTokens) {
+    check(3 + i, label, [...args, contracts.CohortPool.address], staged.PoolToken);
+  } else {
+    const predicted = getContractAddress({ from: contracts.CohortPool.address, nonce: BigInt(i + 1) });
+    assert.equal(predicted, contracts[label].address);
+    assert.equal(keccak256(creationData(original.PoolToken, args)), contracts[label].creationHash);
+    console.log(label, "child creation code, arguments and address matched");
+  }
 }
-check(6, "CohortPool", [{ ...p, registry: contracts.EligibilityRegistry.address }, roles,
-  classes.map(label => contracts[label].address)]);
+if (useStagedTokens) {
+  check(6, "CohortPool", [config, roles, classes.map(label => contracts[label].address)]);
+} else {
+  check(3, "CohortPool", [config, roles]);
+}
