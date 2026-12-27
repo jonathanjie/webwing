@@ -3,7 +3,7 @@
 // The store keeps only base facts (how much the wallet subscribed, what it refunded, transferred and claimed).
 // Balances are worked out from those facts, so a jump between stages on the demo bar can never leave the
 // figures out of step. A live app replaces this module with reads from the chain.
-import { type ClassName, type Stage, demoWallet, hasTokens, paymentPerToken, pool, stageInfo, tierByName, tierFor } from "../data";
+import { type ClassName, type Stage, demoRecipient, demoWallet, hasTokens, paymentPerToken, pool, stageInfo, tierByName, tierFor } from "../data";
 
 export type ActivityKind = "subscribe" | "refund" | "mint" | "transfer" | "claim";
 export type Activity = { id: number; at: string; kind: ActivityKind; text: string; amount: number; unit: "USDT" | ClassName; tx: string };
@@ -19,7 +19,7 @@ type Facts = {
   activity: Activity[]; // oldest first
 };
 
-const STORAGE_KEY = "webwing-demo-v1"; // change the version when the shape of Facts changes
+const STORAGE_KEY = "webwing-demo-v2"; // change the version when the shape of Facts changes
 /** When a viewer jumps past subscribing with no position, the demo subscribes this much for them (Glider). */
 const SEED_SUBSCRIPTION = 25_000;
 
@@ -74,7 +74,7 @@ export function tokens(): Record<ClassName, number> {
   return held;
 }
 
-/** What the wallet can claim at month six: every token it holds times its class payment (or the floor). */
+/** What the wallet can claim at month six: every token it holds times its class payment (or the lower example). */
 export function paymentDue(): number {
   if (facts.stage !== "matured" && facts.stage !== "blackswan") return 0;
   const blackSwan = facts.stage === "blackswan";
@@ -99,7 +99,7 @@ export function inEscrow(): number {
 export function poolRaised(): number {
   if (hasTokens(facts.stage)) return pool.target;
   // A missed target is below the cap by definition: other subscribers shrink so the demo stays consistent.
-  if (facts.stage === "missed") return Math.min(pool.raised, pool.target - facts.subscribed - pool.minimum) + facts.subscribed;
+  if (facts.stage === "missed") return Math.min(pool.raised, pool.target - facts.subscribed - pool.minimum) + inEscrow();
   return pool.raised + facts.subscribed;
 }
 
@@ -116,14 +116,9 @@ export const state = (): Readonly<Facts> => facts;
 
 // ------------------------------------------------------------------------------------------------ actions
 
-function randomHex(bytes: number) {
-  const values = crypto.getRandomValues(new Uint8Array(bytes));
-  return `0x${Array.from(values, (value) => value.toString(16).padStart(2, "0")).join("")}`;
-}
-
 function record(kind: ActivityKind, text: string, amount: number, unit: Activity["unit"], at = stageInfo(facts.stage).now) {
   const id = (facts.activity.at(-1)?.id ?? 0) + 1;
-  facts.activity = [...facts.activity, { id, at: at.toISOString(), kind, text, amount, unit, tx: randomHex(32) }];
+  facts.activity = [...facts.activity, { id, at: at.toISOString(), kind, text, amount, unit, tx: `Demo #${id}` }];
 }
 
 export function connect() {
@@ -149,12 +144,12 @@ export function claimRefund() {
 
 /** Send pool tokens to another wallet. The class goes with the tokens. Returns a problem, or null when sent. */
 export function transfer(cls: ClassName, amount: number, to: string): string | null {
-  if (!/^0x[0-9a-fA-F]{40}$/.test(to)) return "Enter a wallet address: 0x and 40 hex characters.";
+  if (to !== demoRecipient) return "Use the sample wallet.";
   if (!Number.isInteger(amount) || amount <= 0) return "Enter a whole number of tokens.";
   if (amount > tokens()[cls]) return `You hold ${tokens()[cls]} ${cls} tokens.`;
   if (facts.stage === "matured" || facts.stage === "blackswan") return "Claim the payment instead: the term has ended.";
   facts = { ...facts, transfers: [...facts.transfers, { cls, amount, to }] };
-  record("transfer", `Sent to ${to.slice(0, 6)}…${to.slice(-4)}`, amount, cls);
+  record("transfer", `Sent to ${to}`, amount, cls);
   commit();
   return null;
 }
@@ -163,7 +158,7 @@ export function claim() {
   const due = paymentDue();
   if (due <= 0 || facts.claimedUsdt > 0) return;
   facts = { ...facts, claimedUsdt: due };
-  record("claim", facts.stage === "blackswan" ? "Floor payment claimed" : "Payment claimed", due, "USDT");
+  record("claim", facts.stage === "blackswan" ? "Lower funding example claimed" : "Payment claimed", due, "USDT");
   commit();
 }
 
@@ -174,6 +169,15 @@ export function claim() {
  */
 export function setStage(next: Stage) {
   if (busy || next === facts.stage) return;
+  // Rewind the final contribution when replaying a subscription that filled the cap.
+  if (next === "subscribing" && pool.raised + facts.subscribed >= pool.target) {
+    const last = facts.activity.filter(item => item.kind === "subscribe").at(-1);
+    if (last) facts = { ...facts, subscribed: facts.subscribed - last.amount, activity: facts.activity.filter(item => item !== last) };
+  }
+  // Rewinding to a pre-transfer stage also rewinds any later transfers.
+  if (next === "locked" && facts.stage !== "subscribing") {
+    facts = { ...facts, transfers: [], activity: facts.activity.filter((item) => item.kind !== "transfer") };
+  }
   if (next !== "subscribing" && facts.subscribed === 0) {
     facts = { ...facts, connected: true, subscribed: SEED_SUBSCRIPTION };
     record("subscribe", "Subscribed to escrow", SEED_SUBSCRIPTION, "USDT", stageInfo("subscribing").now);
@@ -195,12 +199,13 @@ export function setStage(next: Stage) {
     activity: facts.activity.filter((item) => belongs[item.kind]),
   };
   if (hasTokens(next) && !facts.activity.some((item) => item.kind === "mint")) {
-    record("mint", `${mintedClass()} pool tokens minted at lock-in`, facts.subscribed, mintedClass(), stageInfo("locked").now);
+    record("mint", `${mintedClass()} tokens issued after lock-in`, facts.subscribed, mintedClass(), stageInfo("locked").now);
   }
   commit();
 }
 
 export function reset() {
+  if (busy) return;
   facts = initialFacts();
   commit();
 }

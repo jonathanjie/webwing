@@ -13,7 +13,7 @@ import "@fontsource/ibm-plex-mono/500.css";
 import "../styles/tokens.css";
 import "../styles/base.css";
 import "../styles/app.css";
-import { onChange } from "./store";
+import { onChange, isLive } from "./store";
 import { bindShell, renderShell, ROUTES, shellMarkup, type Route } from "./views/shell";
 import { mountPool } from "./views/pool";
 import { mountPortfolio } from "./views/portfolio";
@@ -48,7 +48,7 @@ function show(next: Route) {
   unmount?.();
   viewRoot.innerHTML = "";
   unmount = VIEWS[route](viewRoot);
-  document.title = `${TITLES[route]} | WebWing`;
+  document.title = `${TITLES[route]} | WebWing${isLive ? "" : " demo"}`;
   window.scrollTo(0, 0);
 }
 

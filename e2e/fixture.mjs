@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before } from 'node:test';
-import { homedir } from 'node:os';
+import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { encodeFunctionData, decodeFunctionResult } from 'viem';
 import { cohortPoolAbi, poolTokenAbi, usdtAbi } from '../site/src/app/chain/abi.ts';
@@ -16,7 +16,7 @@ before(async () => {
   anvil = await startHarness({ after: close => cleanup.push(close) });
   accounts = await anvil.accounts();
   assert.equal(accounts.length, 16);
-  browser = await chromium.launch({ executablePath: `${homedir()}/Library/Caches/ms-playwright/chromium-1234/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing` });
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   cleanup.push(() => browser.close());
 });
 export const units = n => BigInt(n) * 1000000n;
@@ -35,7 +35,14 @@ export async function fixture(t) {
   async function tx(from, to, functionName, args = []) {
     const data = encodeFunctionData({ abi: abi(to), functionName, args });
     const hash = await anvil.rpc('eth_sendTransaction', [{ from, to, data }]);
-    const receipt = await anvil.rpc('eth_getTransactionReceipt', [hash]);
+    // Returning a hash does not mean that Anvil has finished producing a block.
+    let receipt;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      receipt = await anvil.rpc('eth_getTransactionReceipt', [hash]);
+      if (receipt) break;
+      await delay(50);
+    }
+    assert.ok(receipt, `No receipt for ${functionName} on Anvil`);
     assert.equal(receipt.status, '0x1', functionName);
     return receipt;
   }

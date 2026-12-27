@@ -2,8 +2,8 @@
 .ledger-head { padding-bottom: 24px; margin-bottom: 24px; border-bottom: 1px solid var(--rule); }
 .ledger-head .label { margin-bottom: 12px; }
 .ledger-head h1 { font-size: clamp(36px, 4.2vw, 56px); line-height: 1.02; letter-spacing: -0.028em; }
-.ledger-head [data-wallet] { margin-top: 16px; color: var(--ink-soft); }
-.ledger-head [data-wallet] strong { color: var(--ink); font-weight: 500; }
+.ledger-head :is([data-wallet], [data-demo-balance]) { margin-top: 16px; color: var(--ink-soft); }
+.ledger-head :is([data-wallet], [data-demo-balance]) strong { color: var(--ink); font-weight: 500; }
 .ledger-positions { display: grid; gap: 16px; }
 .ledger-positions .position-figure > span { color: var(--capital); }
 .ledger-positions .position-figure { font-size: clamp(32px, 5vw, 44px); }

@@ -9,7 +9,7 @@ const ROUTES = ["#/", "#/portfolio", "#/activity"];
 const PRIVATE_RULES = new URL("../private/banned-words.json", import.meta.url);
 const privateBanned = existsSync(PRIVATE_RULES) ? JSON.parse(readFileSync(PRIVATE_RULES, "utf8")).banned.map(({ pattern, flags }) => new RegExp(pattern, flags)) : [];
 const BANNED = [/guarantee/i, /\bPreview\b/, /\bProposed\b/, ...privateBanned];
-const browser = await chromium.launch({ executablePath: process.env.HOME + "/Library/Caches/ms-playwright/chromium-1234/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing" });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const problems = [];
 for (const width of [1440, 390]) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });

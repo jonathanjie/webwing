@@ -24,3 +24,9 @@
   .doc-layout { grid-template-columns: 1fr; padding-top: calc(var(--nav-height) + 32px); }
   .toc { position: static; }
 }
+@media (max-width: 820px) {
+  .doc-layout { gap: 24px; }
+  .toc { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .toc .label { grid-column: 1 / -1; }
+  .toc a { font-size: 14px; }
+}

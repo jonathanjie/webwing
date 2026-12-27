@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline';
 
 export async function startAnvil(port = 0) {
   // Port zero lets the OS choose a free port without a probe/bind race.
-  const child = spawn('/opt/homebrew/bin/anvil', [
+  const child = spawn('anvil', [
     '--host', '127.0.0.1', '--port', String(port), '--chain-id', '31337',
     '--accounts', '16', '--allow-origin', 'http://127.0.0.1:4181',
   ], { stdio: ['ignore', 'pipe', 'inherit'] });

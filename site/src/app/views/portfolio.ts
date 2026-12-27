@@ -1,11 +1,9 @@
 import "../../styles/app-ledger.css";
-import { type ClassName, indicativePrice, paymentPerToken, redemptionDate, stageInfo, tierByName, tiers } from "../data";
-import { cents, date, escapeHtml, percent, price, shortHex, usdt } from "../format";
-import { claim, claimRefund, connect, inEscrow, isBusy, onChange, setBusy, state, tokens, transfer, walletUsdt } from "../store";
+import { type ClassName, demoRecipient, indicativePrice, paymentPerToken, redemptionDate, stageInfo, tierByName, tiers } from "../data";
+import { cents, date, escapeHtml, percent, price, usdt } from "../format";
+import { claim, claimRefund, connect, inEscrow, isBusy, isLive, onChange, setBusy, state, tokens, transfer, walletUsdt } from "../store";
 import { actionButton, emptyState, figure, rows } from "./parts";
-
-import { isLive } from "../store";
-import { mountLivePortfolio } from "./live";
+import { mountLivePortfolio } from "../chain/runtime";
 
 type Draft = { cls: ClassName; to: string; amount: string; confirm: boolean; problem: string };
 
@@ -13,20 +11,20 @@ export function mountPortfolio(root: HTMLElement): () => void {
   if (isLive) return mountLivePortfolio(root);
   let draft: Draft | null = null;
   root.innerHTML = `<div class="app-ledger">
-    <header class="ledger-head"><p class="label">Portfolio</p><h1>Your pool tokens</h1><div data-wallet></div></header>
+    <header class="ledger-head"><p class="label">Cohort 1 · SkyWeb</p><h1>Demo portfolio</h1><div data-demo-balance></div></header>
     <div class="ledger-positions" data-positions></div>
-    <p class="card-next">No early redemption. You can sell or transfer pool tokens at any time. The market sets its own price.</p>
+    <p class="card-next">No early redemption. This simulation lets you transfer to a sample recipient before maturity. Real transfers would require an eligible recipient and a buyer may be unavailable.</p>
   </div>`;
-  const wallet = root.querySelector<HTMLElement>("[data-wallet]")!;
+  const wallet = root.querySelector<HTMLElement>("[data-demo-balance]")!;
   const positions = root.querySelector<HTMLElement>("[data-positions]")!;
 
   function transferForm(current: Draft) {
     const disabled = isBusy() ? " disabled" : "";
     const controls = current.confirm
-      ? `<p>Send <strong>${usdt.format(Number(current.amount))} ${current.cls} tokens</strong> to <strong>${escapeHtml(shortHex(current.to))}</strong>?</p>
+      ? `<p>Simulate sending <strong>${usdt.format(Number(current.amount))} ${current.cls} tokens</strong> to <strong>${escapeHtml(current.to)}</strong>?</p>
          <button class="button button-primary" type="submit"${disabled}>${isBusy() ? "Confirming…" : "Confirm transfer"}</button>
          <button class="button button-quiet" type="button" data-action="back"${disabled}>Back</button>`
-      : `<label>Recipient address<input name="to" type="text" placeholder="0x…" value="${escapeHtml(current.to)}" required autocomplete="off" spellcheck="false"${disabled}></label>
+      : `<p>Demo recipient · <strong>${demoRecipient}</strong></p>
          <label>Tokens<input name="amount" type="text" inputmode="numeric" value="${escapeHtml(current.amount)}" required${disabled}></label>
          <button class="button button-primary" type="submit"${disabled}>Continue</button>
          <button class="button button-quiet" type="button" data-action="cancel"${disabled}>Cancel</button>`;
@@ -38,21 +36,21 @@ export function mountPortfolio(root: HTMLElement): () => void {
     const unitPrice = indicativePrice(apy, stageInfo(state().stage).now);
     const blackSwan = state().stage === "blackswan";
     const due = state().stage === "matured" || blackSwan;
-    const label = blackSwan ? "Floor payout due" : due ? "Payment due" : "Indicative value";
+    const label = blackSwan ? "Lower funding example" : due ? "Fully funded example" : "Indicative value";
     const value = count * (due ? paymentPerToken(apy, blackSwan) : unitPrice);
     return `<section class="position">
       <h2>${cls} · ${label}</h2>
-      ${figure(cents.format(value), due ? "USDT" : "USD")}
+      ${figure(cents.format(value), "USDT")}
       ${rows([
         { label: "Tokens", value: usdt.format(count) },
         { label: "Class APY", value: percent(apy) },
-        { label: "Indicative price", value: `${price.format(unitPrice)} USD` },
+        { label: "Indicative price", value: `${price.format(unitPrice)} USDT` },
         ...(!blackSwan ? [{ label: "Target payment at month six", value: `${cents.format(count * paymentPerToken(apy, false))} USDT` }] : []),
-        { label: "Floor", value: `${cents.format(count * paymentPerToken(apy, true))} USDT` },
-        { label: "Payment date", value: date(redemptionDate) },
+        { label: "Lower example · 7% APY", value: `${cents.format(count * paymentPerToken(apy, true))} USDT` },
+        { label: "Model maturity", value: date(redemptionDate) },
       ])}
-      ${blackSwan ? `<p class="card-next">In the event of a black swan, the fund will pay out a 7 % APY payout.</p>` : ""}
-      ${due ? actionButton("claim", "Claim payment", isBusy()) : draft?.cls === cls ? transferForm(draft) : `<button class="button button-quiet" type="button" data-action="transfer" data-class="${cls}"${isBusy() ? " disabled" : ""}>Transfer</button>`}
+      <p class="card-next">These examples assume funding. Actual payments could be zero.</p>
+      ${due ? actionButton("claim", "Simulate claim", isBusy()) : draft?.cls === cls ? transferForm(draft) : `<button class="button button-quiet" type="button" data-action="transfer" data-class="${cls}"${isBusy() ? " disabled" : ""}>Simulate transfer</button>`}
     </section>`;
   }
 
@@ -62,17 +60,19 @@ export function mountPortfolio(root: HTMLElement): () => void {
     const canTransfer = stage === "locked" || stage === "term";
     if (draft && (!canTransfer || !held[draft.cls])) draft = null;
     wallet.innerHTML = connected
-      ? `<p>Wallet balance: <strong>${cents.format(walletUsdt())} USDT</strong></p>`
-      : `<button class="button button-quiet" type="button" data-action="connect">Connect wallet</button>`;
+      ? `<p>Demo balance · <strong>${cents.format(walletUsdt())} USDT</strong></p>`
+      : `<button class="button button-quiet" type="button" data-action="connect">Try demo wallet</button>`;
 
     // Keep the active form node in place on store updates, including its focused input.
     const activeForm = positions.querySelector<HTMLFormElement>(".ledger-transfer");
     const savedFocus = activeForm?.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
     const cards = tiers.filter(({ name }) => held[name] > 0).map(({ name }) => position(name, held[name]));
-    positions.innerHTML = claimedUsdt > 0
-      ? `<section class="position"><h2>Paid</h2>${figure(cents.format(claimedUsdt), "USDT")}</section>`
+    positions.innerHTML = state().refunded
+      ? `<section class="position"><h2>Demo refund claimed</h2>${figure(cents.format(state().subscribed), "USDT")}</section>`
+      : claimedUsdt > 0
+      ? `<section class="position"><h2>Demo payment</h2>${figure(cents.format(claimedUsdt), "USDT")}</section>`
       : inEscrow() > 0
-        ? `<section class="position"><h2>In escrow</h2>${figure(cents.format(inEscrow()), "USDT")}<p class="card-next">Pool tokens are minted at lock-in.</p>${stage === "missed" ? actionButton("refund", "Claim refund", isBusy()) : ""}</section>`
+        ? `<section class="position"><h2>In escrow</h2>${figure(cents.format(inEscrow()), "USDT")}<p class="card-next">Pool tokens are issued after lock-in.</p>${stage === "missed" ? actionButton("refund", "Simulate refund", isBusy()) : ""}</section>`
         : cards.length ? cards.join("") : emptyState("You have no pool tokens.", "#/", "View pool");
     const replacement = positions.querySelector<HTMLFormElement>(".ledger-transfer");
     if (preserveForm && activeForm && replacement && savedFocus && !isBusy() && !draft?.confirm) {
@@ -84,7 +84,7 @@ export function mountPortfolio(root: HTMLElement): () => void {
   function updateDraft(event: Event) {
     const input = event.target;
     if (!draft || !(input instanceof HTMLInputElement)) return;
-    if (input.name === "to") draft.to = input.value;
+
     if (input.name === "amount") draft.amount = input.value;
   }
 
@@ -97,12 +97,22 @@ export function mountPortfolio(root: HTMLElement): () => void {
       case "claim": claim(); break;
       case "refund": claimRefund(); break;
       case "transfer":
-        draft = { cls: button.dataset.class as ClassName, to: "", amount: "", confirm: false, problem: "" };
+        draft = { cls: button.dataset.class as ClassName, to: demoRecipient, amount: "", confirm: false, problem: "" };
         render();
-        positions.querySelector<HTMLInputElement>("[name=to]")?.focus();
+        positions.querySelector<HTMLInputElement>("[name=amount]")?.focus();
         break;
-      case "back": if (draft) { draft.confirm = false; render(); } break;
-      case "cancel": draft = null; render(); break;
+      case "back":
+        if (draft) {
+          draft.confirm = false;
+          render();
+          positions.querySelector<HTMLInputElement>("[name=amount]")?.focus();
+        }
+        break;
+      case "cancel":
+        draft = null;
+        render();
+        positions.querySelector<HTMLButtonElement>("[data-action=transfer]")?.focus();
+        break;
     }
   }
 
@@ -112,12 +122,11 @@ export function mountPortfolio(root: HTMLElement): () => void {
     const current = draft;
     const amount = Number(current.amount);
     if (!current.confirm) {
-      current.to = current.to.trim();
-      current.problem = !/^0x[0-9a-fA-F]{40}$/.test(current.to) ? "Enter a wallet address: 0x and 40 hex characters."
-        : !/^\d+$/.test(current.amount) || !Number.isSafeInteger(amount) || amount <= 0 ? "Enter a whole number of tokens."
-          : amount > tokens()[current.cls] ? `You hold ${tokens()[current.cls]} ${current.cls} tokens.` : "";
+      current.problem = !/^\d+$/.test(current.amount) || !Number.isSafeInteger(amount) || amount <= 0 ? "Enter a whole number of tokens."
+          : amount > tokens()[current.cls] ? `You hold ${usdt.format(tokens()[current.cls])} ${current.cls} tokens.` : "";
       current.confirm = !current.problem;
       render();
+      positions.querySelector<HTMLElement>(current.confirm ? ".ledger-transfer [type=submit]" : "[name=amount]")?.focus();
       return;
     }
     setBusy(true);

@@ -4,7 +4,14 @@ import { defineConfig } from "vite";
 // The site folder is the web root. Each HTML page is its own entry point.
 const root = resolve(import.meta.dirname, "site");
 
-export default defineConfig({
+// Even when a developer has a local network selected, a static export is demo-only.
+export default defineConfig(({ command }) => ({
+  resolve: {
+    alias: command === "build" ? [{
+      find: /^\.{1,2}\/chain\/runtime$/,
+      replacement: resolve(root, "src/app/chain/offline.ts"),
+    }] : [],
+  },
   root,
   base: "./",
   build: {
@@ -19,4 +26,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

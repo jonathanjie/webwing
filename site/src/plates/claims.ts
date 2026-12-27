@@ -11,7 +11,7 @@
 // illustrative; the title block says so.
 import { copy } from "../copy";
 
-const TIERS = "KITE 12 % · GLIDER 15 % · FLYER 18 %";
+const TIERS = "EXAMPLE TARGETS · 12 / 15 / 18 % APY";
 
 type Card = { x: number; y: number; w: number; h: number; name: string; role: string; kind?: "vehicle" | "security" | "service" };
 
@@ -57,26 +57,26 @@ function widePlate() {
 
     <rect class="plate-service" x="${esc.x - 20}" y="${y - 44}" width="${esc.w + 40}" height="${h + 84}"/>
     ${note(esc.x + esc.w / 2, y - 24, "WEBWING", "is-service")}
-    ${note(esc.x + esc.w / 2, y + h + 26, "OWES INVESTORS NOTHING")}
+    ${note(esc.x + esc.w / 2, y + h + 26, "SOFTWARE PROVIDER")}
 
     ${arrow(`M${inv.x + inv.w} ${inLane}H${esc.x - 4}`, "is-in")}
     ${note(mid(inv, esc), inLane - 10, "USDT IN", "is-in")}
     ${arrow(`M${esc.x + esc.w} ${inLane}H${veh.x - 4}`, "is-in")}
-    ${note(mid(esc, veh), inLane - 10, "AT CLOSE", "is-in")}
+    ${note(mid(esc, veh), inLane - 10, "RELEASE", "is-in")}
     ${arrow(`M${veh.x + veh.w} ${inLane}H${iss.x - 4}`, "is-in")}
     ${note(mid(veh, iss), inLane - 10, "343,000 USD", "is-in")}
 
     ${arrow(`M${veh.x + 40} ${y + h}V${y + h + 66}H${inv.x + inv.w - 40}V${y + h + 4}`, "is-out")}
-    ${note((inv.x + inv.w + veh.x) / 2, y + h + 88, "ONE PAYMENT · PRINCIPAL AND RETURN", "is-out")}
+    ${note((inv.x + inv.w + veh.x) / 2, y + h + 88, "CLAIMS LIMITED TO FUNDED CASH", "is-out")}
 
     ${card({ x: inv.x, y, w: inv.w, h, name: investors.name, role: "HOLD POOL TOKENS" })}
     ${card({ x: esc.x, y, w: esc.w, h, name: "Escrow", role: "UNTIL 350,000 USDT", kind: "service" })}
-    ${card({ x: veh.x, y, w: veh.w, h, name: vehicle.name, role: "HOLDS THE EGX BONDS", kind: "vehicle" })}
-    ${card({ x: iss.x, y, w: iss.w, h, name: issuer.name, role: "ISSUES THE EGX BONDS" })}
+    ${card({ x: veh.x, y, w: veh.w, h, name: vehicle.name, role: "HOLDS THE BONDS", kind: "vehicle" })}
+    ${card({ x: iss.x, y, w: iss.w, h, name: issuer.name, role: "ISSUES THE BONDS" })}
     ${note(inv.x, y + h + 120, TIERS, "is-small", "start")}
 
-    ${note(veh.x + 58, y + h + 30, "FLOOR · IN A BLACK SWAN,", "is-in", "start")}
-    ${note(veh.x + 58, y + h + 44, "THE FUND PAYS A 7 % APY PAYOUT", "is-in", "start")}
+    ${note(veh.x + 58, y + h + 30, "PAYOUTS DEPEND ON", "is-in", "start")}
+    ${note(veh.x + 58, y + h + 44, "AVAILABLE FUNDS", "is-in", "start")}
 
     ${legend(30, 372)}
   </svg>`;
@@ -95,12 +95,12 @@ function tallPlate() {
   const lines: string[] = [];
   for (let k = 0; k < 3; k++) lines.push(arrow(`M${inX} ${gapTop(k)}V${ys[k + 1] - 4}`, "is-in"));
   lines.push(note(inX + 8, gapTop(0) + 24, "USDT IN", "is-in", "start"));
-  lines.push(note(inX + 8, gapTop(1) + 34, "AT CLOSE", "is-in", "start"));
+  lines.push(note(inX + 8, gapTop(1) + 34, "RELEASE", "is-in", "start"));
   lines.push(note(inX + 8, gapTop(2) + 24, "343,000 USD", "is-in", "start"));
   // Money out at month six: the fund pays investors, on the right, past escrow.
   const payX = x + w + 34;
   lines.push(arrow(`M${x + w} ${ys[2] + h / 2}H${payX}V${ys[0] + h / 2}H${x + w + 4}`, "is-out"));
-  lines.push(`<text class="plate-note is-out" x="${payX + 16}" y="${(ys[0] + ys[2] + h) / 2}" text-anchor="middle" transform="rotate(90 ${payX + 16} ${(ys[0] + ys[2] + h) / 2})">ONE PAYMENT</text>`);
+  lines.push(`<text class="plate-note is-out" x="${payX + 16}" y="${(ys[0] + ys[2] + h) / 2}" text-anchor="middle" transform="rotate(90 ${payX + 16} ${(ys[0] + ys[2] + h) / 2})">FUNDED CLAIMS</text>`);
   return `<svg class="plate plate-tall" viewBox="0 0 360 590" role="img" aria-labelledby="claims-plate-title-tall">
     <title id="claims-plate-title-tall">Who owes what in the first pool</title>
     ${defs()}
@@ -109,10 +109,10 @@ function tallPlate() {
     ${lines.join("")}
     ${card({ x, y: ys[0], w, h, name: investors.name, role: "HOLD POOL TOKENS" })}
     ${card({ x, y: ys[1], w, h, name: "Escrow", role: "UNTIL 350,000 USDT", kind: "service" })}
-    ${card({ x, y: ys[2], w, h, name: vehicle.name, role: "HOLDS EGX BONDS", kind: "vehicle" })}
-    ${card({ x, y: ys[3], w, h, name: issuer.name, role: "ISSUES THE EGX BONDS" })}
+    ${card({ x, y: ys[2], w, h, name: vehicle.name, role: "HOLDS BONDS", kind: "vehicle" })}
+    ${card({ x, y: ys[3], w, h, name: issuer.name, role: "ISSUES THE BONDS" })}
     ${note(180, 530, TIERS, "is-small")}
-    ${note(180, 550, "FLOOR · IN A BLACK SWAN, THE FUND PAYS 7 % APY", "is-small")}
+    ${note(180, 550, "PAYMENTS DEPEND ON AVAILABLE FUNDS", "is-small")}
     ${note(180, 570, "ADMINISTRATOR AND CUSTODIAN CHECK THE FUND", "is-small")}
   </svg>`;
 }
@@ -121,7 +121,7 @@ function tallPlate() {
 function legend(x: number, y: number) {
   const items: [string, string][] = [
     ["is-in", "MONEY IN"],
-    ["is-out", "MONEY OUT AT MONTH SIX"],
+    ["is-out", "POSSIBLE PAYOUT"],
     ["is-service-key", "SERVICE, NOT A CLAIM"],
   ];
   return items

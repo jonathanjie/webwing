@@ -29,17 +29,21 @@ export function startHero(section: HTMLElement) {
     const fill = HERO_FILL * easeOut(span(seconds, DRAW_SECONDS * 0.8, DRAW_SECONDS * 0.8 + FILL_SECONDS));
     scene.setState({ ...EMPTY_STATE, draw, fill, settled: 1 });
 
-    const narrow = window.innerWidth < 820;
+    const narrow = window.innerWidth <= 820;
+    // Scale from the available drawing width, including tall tablets and landscape phones.
+    const aspect = canvas.clientHeight / Math.max(1, canvas.clientWidth);
+    const distance = narrow ? Math.max(17, 27.4 * aspect) : Math.max(25, 50 * aspect);
     // A slow drift, so the flyer reads as an object in space and not as a flat picture.
     const drift = reduced ? 0 : Math.sin(seconds * 0.12);
     scene.setView(
-      { target: [0, 0, 0], distance: narrow ? 26 : 30, yaw: 30 + 5 * drift, pitch: 30 + 2 * Math.cos(seconds * 0.09), roll: 0, fov: 30 },
-      narrow ? 0.5 : 0.72,
+      { target: [0, 0, 0], distance, yaw: 30 + 5 * drift, pitch: 30 + 2 * Math.cos(seconds * 0.09), roll: 0, fov: 30 },
+      narrow ? 0.48 : 0.71,
     );
     scene.render(seconds);
     WingScene.DIMENSION_LABELS.forEach((label, index) => {
       const point = scene.project(label.point);
-      labels[index].style.transform = `translate(${point.x}px, ${point.y}px) translate(-50%, -50%)`;
+      const x = Math.min(point.x, canvas.clientWidth - 52);
+      labels[index].style.transform = `translate(${x}px, ${point.y}px) translate(-50%, -50%)`;
       labels[index].style.opacity = String(draw);
     });
     canvas.classList.add("is-ready");

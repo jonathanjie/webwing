@@ -1,10 +1,8 @@
 import * as demo from "./chain/demo";
-import { chainSource } from "./chain/source";
-import { isLive } from "./chain/config";
+import { chainSource, isLive } from "./chain/runtime";
 
 export type { Activity, ActivityKind, Transfer } from "./chain/demo";
-export { isLive } from "./chain/config";
-export { liveSnapshot } from "./chain/source";
+export { isLive, liveSnapshot } from "./chain/runtime";
 
 // Demo-only selectors remain numeric for the unchanged demo views. Live
 // views consume liveSnapshot, whose monetary fields are all base-unit bigint.

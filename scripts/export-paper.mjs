@@ -143,9 +143,7 @@ for (const bytes of [coverPdf, bodyPdf]) {
 }
 merged.setTitle(`${title} v0.4`);
 writeFileSync(resolve(outDir, `${name}.pdf`), await merged.save());
-// The site serves the papers from site/public/papers under a lowercase slug ("webwing-white-paper-v0.4.pdf").
-mkdirSync(resolve(root, "site/public/papers"), { recursive: true });
-copyFileSync(resolve(outDir, `${name}.pdf`), resolve(root, "site/public/papers", `${name.toLowerCase().replace(/_/g, "-")}.pdf`));
+// Historical exports stay in outputs/whitepaper. Rebuild public downloads with npm run papers:demo.
 
 // ---------------------------------------------------------------- DOCX
 // LibreOffice drops inline SVG, so each figure becomes a PNG for the Word file.

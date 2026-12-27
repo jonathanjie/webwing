@@ -32,7 +32,7 @@ p { margin: 0; }
   align-items: center;
   gap: 32px;
   padding: 0 var(--gutter);
-  background: color-mix(in srgb, var(--silk) 96%, transparent);
+  background: var(--silk);
   border-bottom: 1px solid var(--rule);
   transition: background-color 0.4s ease, border-color 0.4s ease, color 0.4s ease;
 }
@@ -96,8 +96,8 @@ p { margin: 0; }
   white-space: nowrap;
   vertical-align: middle;
 }
-.status-proposed, .status-illustrative { color: var(--pending); border-style: dashed; }
-.status-pending { color: var(--pending); border-style: dotted; }
+.status-proposed, .status-illustrative { color: var(--ink-soft); border-style: dashed; }
+.status-pending { color: var(--ink-soft); border-style: dotted; }
 .status-open { color: var(--open); border-style: dashed; }
 .status-evidenced { color: var(--evidenced); }
 
@@ -118,4 +118,10 @@ p { margin: 0; }
   .nav { gap: 16px; }
   .nav .button { margin-left: auto; }
   .by { display: none; }
+}
+
+@media (max-width: 360px) {
+  .nav { gap: 8px; }
+  .nav .button { font-size: 14px; padding: 0 12px; }
+  .nav .brand { gap: 6px; }
 }

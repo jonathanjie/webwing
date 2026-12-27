@@ -1,7 +1,8 @@
 // The WebWing home page: the promise, the marketplace and its pools, a short view of how a pool works.
 // The full mechanism lives on the How It Works page (how.ts). All text comes from copy.ts.
 import { copy } from "./copy";
-import { startHero } from "./hero";
+import { prefersReducedMotion } from "./common";
+import { stillFlyer } from "./wing/plate";
 import { mark } from "./icons";
 import { closingMarkup, headline, mountPage, pageLink } from "./layout";
 
@@ -20,9 +21,10 @@ function heroMarkup() {
       <p class="label">${hero.label}</p>
       <h1 id="hero-heading">${headline(hero.headline)}</h1>
       <p class="lede">${hero.lede}</p>
+      <p class="demo-caption">No real wallet or deposits. Investments are closed.</p>
       <div class="actions">
-        <a class="button button-primary" href="${pageLink(hero.primary.href, ROOT)}">${hero.primary.label}</a>
-        <a class="button button-quiet" href="${pageLink(hero.secondary.href, ROOT)}">${hero.secondary.label} <span aria-hidden="true">→</span></a>
+        <a class="button button-primary" href="${pageLink(hero.primary.href, ROOT)}">${hero.primary.label}<span aria-hidden="true">→</span></a>
+        <a class="button button-quiet" href="${pageLink(hero.secondary.href, ROOT)}">${hero.secondary.label}</a>
       </div>
     </div>
   </section>`;
@@ -53,7 +55,7 @@ function marketplaceMarkup() {
             <h3>${pool.name}</h3>
             <p class="pool-manager">${pool.manager}</p>
             <dl>${pool.rows.map((row) => `<div><dt>${row.label}</dt><dd>${row.value}</dd></div>`).join("")}</dl>
-            ${"href" in pool && pool.href ? `<a class="pool-link" href="${pageLink(pool.href, ROOT)}">${pool.link} <span aria-hidden="true">→</span></a>` : ""}
+            ${"href" in pool && pool.href ? `<a class="pool-link" href="${pageLink(pool.href, ROOT)}">${pool.link}</a>` : ""}
           </article>`,
         )
         .join("")}
@@ -66,7 +68,7 @@ function howTeaserMarkup() {
   return `<section class="how-teaser" aria-labelledby="how-teaser-heading"><div class="wrap">
     <div class="how-teaser-head">
       <div><p class="label">${howTeaser.label}</p><h2 id="how-teaser-heading">${headline(howTeaser.heading)}</h2></div>
-      <a class="button button-on-dark" href="${pageLink(howTeaser.link.href, ROOT)}">${howTeaser.link.label} <span aria-hidden="true">→</span></a>
+      <a class="button button-on-dark" href="${pageLink(howTeaser.link.href, ROOT)}">${howTeaser.link.label}</a>
     </div>
     <ol class="phases">
       ${howTeaser.phases.map((phase, index) => `<li><span class="phase-no">0${index + 1}</span><strong>${phase.name}</strong><p>${phase.text}</p></li>`).join("")}
@@ -82,7 +84,7 @@ function researchMarkup() {
       <h2 id="research-heading">${headline(research.heading)}</h2>
     </div>
     <div class="resources">
-      ${research.items.map((item) => `<a class="resource" href="${pageLink(item.href, ROOT)}"><span><strong>${item.title}</strong><small>${item.meta}</small></span><span aria-hidden="true">↗</span></a>`).join("")}
+      ${research.items.map((item) => `<a class="resource" href="${pageLink(item.href, ROOT)}"><span><strong>${item.title}</strong><small>${item.meta}</small></span></a>`).join("")}
     </div>
   </section>
 `;
@@ -94,4 +96,10 @@ const app = mountPage({
   current: "",
   main: `${heroMarkup()}${marketplaceMarkup()}${howTeaserMarkup()}${researchMarkup()}${closingMarkup(ROOT)}`,
 });
-startHero(app.querySelector(".hero")!);
+const hero = app.querySelector<HTMLElement>(".hero")!;
+const canvas = hero.querySelector<HTMLCanvasElement>("canvas")!;
+if (prefersReducedMotion() && !new URLSearchParams(location.search).has("t")) {
+  stillFlyer(canvas);
+} else {
+  import("./hero").then(({ startHero }) => startHero(hero)).catch(() => stillFlyer(canvas));
+}

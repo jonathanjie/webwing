@@ -1,41 +1,46 @@
 # WebWing
 
-WebWing is an onchain marketplace where RWA and Web3 projects raise funds. SkyWeb is the first manager program. Its Cayman Islands fund holds EGX Bonds, issued by EGX Bond LLC. SkyWeb and WebWing are developed by the same team.
+[Explore the public demo](https://webwing.jon-marinachain.chatgpt.site/) · [Try a sample pool](https://webwing.jon-marinachain.chatgpt.site/app/) · [Read the guide](https://webwing.jon-marinachain.chatgpt.site/guide/)
 
-## Working materials
+WebWing models how a project financing pool could work. The SkyWeb example follows a subscription from escrow to a refund or a possible payment at maturity. **Investments are closed.** The public demo uses a fictional balance, fixed example dates and a simulated recipient. Never send money or connect a real wallet to use it.
 
-- `site/` is the web root: the home page (`index.html`), How It Works (`how-it-works/`), the app's SkyWeb
-  pool page (`app/`, demo data and a simulated wallet) and the product guide (`guide/`).
-  Vite builds it into `dist/`. Public pages name SkyWeb only, never the bond issuer.
-- `DESIGN-LANGUAGE.md` sets the visual and verbal rules: the Flyer, colour, status tags, type, motion.
-- `docs/design/concepts/` holds the concept images the design was built from.
-- `scripts/capture.mjs` takes review screenshots of the running page.
+## Build and test the public demo
 
-## Local preview
+Use Node 24, npm and Chromium. The test runner uses Playwright's Chromium by default. Set `CHROMIUM_PATH` to use an existing Chromium installation instead.
 
 ```sh
-npm install
-npm run dev      # http://127.0.0.1:4180/
-npm run build    # type check, then build into dist/
+npm ci
+npx playwright install chromium
+npm run build
+npm run test:demo
 ```
 
-Review hooks: `?t=6` holds the hero clock; `?s=4.5` holds the scroll story in the middle of stage 05.
-Publish only the contents of `dist/` if an external host is selected.
+- `npm run dev` serves the source on http://127.0.0.1:4180/ by default.
+- `npm run build` type-checks and builds the four pages under `site/` into `dist/`. Static builds use the simulation even if a local devnet variable is set.
+- `npm run test:demo` uses the compiled files, checks links and responsive layouts, and runs the six scenarios without a server, wallet or blockchain. Set `DEMO_SCREENSHOTS` to a local directory to capture the screens.
+- [Release notes](docs/DEMO-RELEASE.md) describe the files shared with ChatGPT Sites, verification steps and the static fallback.
+- [Design language](DESIGN-LANGUAGE.md) describes the drafting grid, aircraft, pool vessel, colours and type. The v0.5 demo copy supersedes earlier marketing examples.
 
-## Contracts and live dapp
+## Demo assumptions
 
-At a glance: [docs/contracts/contracts-at-a-glance.svg](docs/contracts/contracts-at-a-glance.svg) (PNG beside it).
+The first sample cohort has a 350,000 USDT target, a six-month term and three illustrative annual rates. The calendar-month model assumes one token per accepted USDT at inception with no conversion costs. The 7% APY example models one funding level. It establishes no minimum payment. Principal can be lost in full.
 
-Spec and records: [docs/contracts/SPEC.md](docs/contracts/SPEC.md) (build spec and decisions), [REVIEW.md](docs/contracts/REVIEW.md), [ANALYSIS.md](docs/contracts/ANALYSIS.md), [OWNER-DECISIONS.md](docs/contracts/OWNER-DECISIONS.md), [MAINNET-CHECKLIST.md](docs/contracts/MAINNET-CHECKLIST.md).
+Read the [v0.5 white paper](docs/whitepaper/WebWing_White_Paper_v0.5.md) and [v0.5 litepaper](docs/whitepaper/WebWing_Litepaper_v0.5.md). Run `npm run papers:demo` after editing their sources, then review the PDFs under `site/public/papers/` before rebuilding. The older v0.4 files under `outputs/whitepaper/` and `docs/whitepaper/` are historical records. Their public download URLs now lead to retirement notices.
 
-- Contracts: `contracts/src` (CohortPool, PoolToken, EligibilityRegistry; frozen interfaces in `contracts/src/interfaces`). Tools: Foundry (`brew install foundry`), OpenZeppelin 5.6.1 from npm, forge-std in `lib/`.
-- `npm run test:contracts` runs the unit, fuzz and invariant tests (`forge test`).
-- `npm run devnet` starts a local anvil chain, deploys a mock USDT and the pool, and writes `deployments/31337.json`.
-- `VITE_WEBWING_NETWORK=devnet npm run dev` runs the dapp against the devnet. Without the variable the dapp runs on demo data.
-- `npm run gen:abi` regenerates `site/src/app/chain/abi.ts` after a contract change.
-- `npm run test:e2e` runs the end-to-end scenarios (anvil, devnet deploy, the dapp in Chromium with a test wallet).
-- Mainnet params template: `deploy/params/example-mainnet.json`; deploy script `contracts/script/Deploy.s.sol`. Nothing here deploys to a public network.
+## Local contract development
 
-## Open product terms
+The contract sources are under `contracts/src`. Tests use Foundry, OpenZeppelin 5.6.1 from npm and the pinned forge-std submodule.
 
-The owner set the first pool's terms on 26 Nov 2026: a 350,000 USDT target, a fixed six-month term with no extension, a 12–18 % APY target return in three tiers set by each wallet's total (Kite, Glider, Flyer), paid with the principal at month six, and a 7 % APY floor: "In the event of a black swan, the fund will pay out a 7 % APY payout." The asset is EGX Bonds, issued by EGX Bond LLC, held by the Cayman Islands fund (owner, 27 Nov 2026). Public copy states terms as numbers only. White paper v0.4 (`docs/whitepaper/`, exported to `outputs/whitepaper/`) replaces v0.3, which is withdrawn. Rebuild the PDF and Word files with `node scripts/export-paper.mjs docs/whitepaper/WebWing_White_Paper_v0.4.md outputs/whitepaper`. Fix the floor payout terms in the fund documents. Reconcile these terms with fund expenses and the valuation method for the floor. Confirm collateral, custody, enforcement and investor eligibility before publishing an executable offer.
+```sh
+git submodule update --init --recursive
+npm run test:contracts
+npm run test:e2e
+```
+
+- Install Forge, Anvil and Cast on your PATH. Local end-to-end scenarios use Anvil, mock assets and a test wallet. They write a local development manifest to `deployments/31337.json`. Run them in a disposable checkout to preserve an existing local manifest.
+- For interactive local testing, run `npm run devnet` and, in another terminal, `VITE_WEBWING_NETWORK=devnet npm run dev`. Use only the local test accounts and mock assets.
+- Run `npm run gen:abi` after changing a contract interface.
+
+[Architecture](docs/contracts/contracts-at-a-glance.svg) · [Specification](docs/contracts/SPEC.md) · [Owner decisions](docs/contracts/OWNER-DECISIONS.md) · [Mainnet checklist](docs/contracts/MAINNET-CHECKLIST.md)
+
+The example mainnet configuration contains placeholders and historical dates. No capital should be accepted on the strength of a successful build, functional review or passing test suite. Real participation depends on executed terms, verification of custody and operating controls, independent audit closure, testnet rehearsal and written approval.

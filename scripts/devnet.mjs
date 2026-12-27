@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -34,9 +34,10 @@ export async function deployToAnvil(url) {
     ['build', 'contracts/src/CohortPool.sol', 'contracts/src/EligibilityRegistry.sol'],
     ['script', 'contracts/script/Devnet.s.sol:Devnet', '--rpc-url', url, '--broadcast', '--private-key', fixtureKey],
   ]) {
-    const result = spawnSync('forge', args, { cwd: root, stdio: 'inherit' });
-    if (result.error) throw result.error;
-    if (result.status !== 0) throw new Error(`forge ${args[0]} failed (${result.status ?? result.signal})`);
+    // Keep draining Anvil's stdout while Forge is sending the fixture transactions.
+    const child = spawn('forge', args, { cwd: root, stdio: 'inherit' });
+    const [code, signal] = await once(child, 'close');
+    if (code !== 0) throw new Error(`forge ${args[0]} failed (${code ?? signal})`);
   }
   const deployment = JSON.parse(await readFile(`${root}deployments/31337.json`, 'utf8'));
   console.log(JSON.stringify(deployment, null, 2));
@@ -48,7 +49,7 @@ async function main() {
   if (args.length === 1 && args[0] === '--no-anvil') return deployToAnvil(defaultUrl);
   if (args.length) throw new Error('Usage: node scripts/devnet.mjs [--no-anvil]');
 
-  const child = spawn('/opt/homebrew/bin/anvil', [
+  const child = spawn('anvil', [
     '--host', '127.0.0.1', '--port', '8545', '--chain-id', '31337', '--accounts', '16',
   ], { stdio: ['ignore', 'pipe', 'inherit'] });
   const closed = once(child, 'close');

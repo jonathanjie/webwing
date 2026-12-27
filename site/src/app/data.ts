@@ -1,23 +1,18 @@
-// Demo data for the first pool page. Nothing here is live: the app has no chain connection yet, and every
-// figure is a target the owner set on 26 Nov 2026 (illustrative) or demo state.
-// The page shows a "Demo data" chip while this module is the source.
-import type { Status } from "../copy";
-
 export const DEMO = true;
 
 export const pool = {
   name: "SkyWeb Bond Pool",
   cohort: "Cohort 1",
   manager: "SkyWeb program",
-  series: "SW-1 · v0.3",
-  status: "Subscribing",
+  series: "SW-1 · demo",
+  status: "Sample subscription",
   target: 350_000, // USDT
   raised: 215_000, // USDT in escrow (demo)
   subscribers: 29, // demo
   closes: new Date("2026-12-13T16:00:00Z"),
   minimum: 1_000, // USDT, demo: the legal route sets the real minimum
   termMonths: 6, // fixed and closed-ended: no extension
-  // In the event of a black swan, the fund pays out this return instead of the tier return, as an APY.
+  // Alternate funding example only. Principal or return can be lost.
   defaultFloorRate: 0.07,
   valueDate: new Date("2026-12-21T00:00:00Z"), // demo: the investment value date starts the term
 };
@@ -25,7 +20,7 @@ export const pool = {
 /**
  * Return tiers. The target APY goes up with how much one wallet holds in the pool, in total: a larger holding
  * gets a higher return. `from` is the smallest holding in the tier, in USDT; the top tier runs to the pool cap.
- * The default floor is the same for every tier.
+ * The lower funding example uses the same rate for each tier.
  */
 export const tiers = [
   { name: "Kite", from: 1_000, apy: 0.12 },
@@ -59,43 +54,39 @@ export const redemptionDate = (() => {
   return date;
 })();
 
-export const facts: { label: string; value: string; status?: Status }[] = [
-  { label: "Vehicle", value: "Cayman Islands fund" },
-  { label: "Asset", value: "EGX Bonds, issued by EGX Bond LLC" },
-  { label: "Term", value: "6 months, fixed. The pool closes at redemption" },
-  { label: "Pool tokens", value: "Pool tokens are minted the moment the pool locks in, in three classes: Kite, Glider and Flyer, one for each return tier. There is no early redemption, but holders can sell them on the open market at any time. Each token keeps its class rate." },
-  { label: "Indicative price", value: "1.00 USD per token at the value date, growing at the class APY. At month three: Kite 1.0287, Glider 1.0356, Flyer 1.0422. The market sets its own price." },
-  { label: "Target return", value: "12–18 % APY, by tier. A larger holding gets a higher tier" },
-  { label: "Payment", value: "One payment at month six: principal and return" },
-  { label: "Floor", value: "In the event of a black swan, the fund will pay out a 7 % APY payout." },
-  { label: "Settlement", value: "USDT" },
-  { label: "Subscription period", value: "45 days, or earlier at the cap" },
-  { label: "If the target is missed", value: "Escrow returns every subscription" },
-  { label: "Related party", value: "SkyWeb and WebWing are developed by the same team" },
+export const facts = [
+  { label: "Vehicle", value: "Example fund" },
+  { label: "Asset", value: "Bonds" },
+  { label: "Term", value: "Six months from the investment value date. No early redemption." },
+  { label: "Pool tokens", value: "The wallet total at lock-in sets the class. Tokens are issued after lock-in. Transfers require eligible recipients. No trading venue or buyer is assured." },
+  { label: "Model value", value: "1.00 USDT per token at inception. The model uses elapsed calendar months divided by 12. This value is not a market quote." },
+  { label: "Payment", value: "Only funded cash can be claimed. Claims can be partial or delayed, and you can lose your entire principal." },
+  { label: "Currency", value: "One demo USDT per token, with no conversion costs. Final currency and fees remain open." },
+  { label: "Subscription", value: "No cancellation before close. If the target is missed, each subscriber can claim a refund from escrow." },
+  { label: "Failed settlement", value: "After lock-in, unreleased cash and later recoveries can fund principal-only claims. Money already released may be lost." },
+  { label: "Related party", value: "SkyWeb and WebWing share a development team." },
 ];
 
 export const parties = [
-  { name: "EGX Bond LLC", role: "Issues the EGX Bonds" },
-  { name: "Cayman Islands fund", role: "Holds the EGX Bonds · checked by administrator and custodian" },
-  { name: "Investors", role: "Hold pool tokens in three classes" },
+  { name: "Bond issuer" },
+  { name: "Example fund" },
+  { name: "Investors" },
 ];
 
 export const documents = [
-  { title: "Terms series SW-1", meta: "Version 0.3 · return, fees, dates, default terms", status: "open" as Status },
-  { title: "Fund documents", meta: "Cayman fund class · offering memorandum", status: "open" as Status },
-  { title: "White paper", meta: "Version 0.4 · the full terms, risks and controls", href: "../papers/webwing-white-paper-v0.4.pdf" },
-  { title: "Litepaper", meta: "Version 0.4 · the terms and risks on three pages", href: "../papers/webwing-litepaper-v0.4.pdf" },
-  { title: "Product guide", meta: "How a pool works, stage by stage", href: "../guide/" },
+  { title: "White paper", meta: "v0.5 · Demo design and risks · PDF", href: "../papers/webwing-white-paper-v0.5.pdf" },
+  { title: "Litepaper", meta: "v0.5 · The short guide · PDF", href: "../papers/webwing-litepaper-v0.5.pdf" },
+  { title: "Product guide", meta: "How the simulation works", href: "../guide/" },
 ];
 
-export const openTerms = ["Fund documents and the floor payout terms", "Custody of the EGX Bonds", "Minimum ticket for each investor route"];
+export const openTerms = ["Fund documents, fees and payment rules", "Asset ownership and custody", "Eligible investors and minimums by country"];
 
-/** Demo wallet: what "Connect wallet" pretends to find. */
-export const demoWallet = { address: "0x7a3c5e1b9d24f08a6c3e2b17d590a4f2c6e891c4", balance: 150_000 }; // enough to reach the top tier
+export const demoWallet = { balance: 150_000 };
+export const demoRecipient = "Sample wallet B";
 
 /**
- * What a wallet that holds `amount` USDT in the pool receives at redemption, and the floor payout in a black
- * swan. The tier applies to the whole holding, so a top-up that reaches a new tier lifts all of it.
+ * What a wallet that holds `amount` USDT in the pool receives at redemption, and a lower funding
+ * example. The tier applies to the whole holding, so a top-up that reaches a new tier lifts all of it.
  */
 export function redemption(amount: number) {
   const tier = tierFor(amount);
@@ -117,12 +108,12 @@ export type Stage = "subscribing" | "missed" | "locked" | "term" | "matured" | "
 export type ClassName = Tier["name"];
 
 export const stages: { id: Stage; label: string; status: string; now: Date }[] = [
-  { id: "subscribing", label: "Subscribing", status: "Subscribing", now: new Date("2026-11-27T09:00:00Z") },
+  { id: "subscribing", label: "Subscribe", status: "Sample subscription", now: new Date("2026-11-27T09:00:00Z") },
   { id: "missed", label: "Target missed", status: "Target missed", now: new Date("2026-12-14T09:00:00Z") },
   { id: "locked", label: "Locked in", status: "Locked in", now: new Date("2026-12-12T09:00:00Z") },
   { id: "term", label: "Month 3", status: "In term", now: new Date("2027-03-21T00:00:00Z") },
-  { id: "matured", label: "Month 6", status: "Payment due", now: redemptionDate },
-  { id: "blackswan", label: "Black swan", status: "Floor payout", now: redemptionDate },
+  { id: "matured", label: "Month 6", status: "Target funded", now: redemptionDate },
+  { id: "blackswan", label: "Lower funding", status: "Lower funding", now: redemptionDate },
 ];
 export const stageInfo = (id: Stage) => stages.find((stage) => stage.id === id)!;
 
@@ -146,7 +137,7 @@ function monthsSinceValueDate(at: Date): number {
 }
 
 /**
- * The indicative price of one pool token, in USD: 1.00 at the value date, growing at the class APY.
+ * The indicative price of one pool token, in demo USDT: 1.00 at the value date, growing at the class APY.
  * price = (1 + APY) ^ (months since the value date / 12), the same rule as the six-month return, so month
  * three gives 1.0287 / 1.0356 / 1.0422 and month six gives the redemption price. This is a reference, not a
  * market price: the secondary market sets its own price.
@@ -155,7 +146,7 @@ export function indicativePrice(apy: number, at: Date): number {
   return (1 + apy) ** (monthsSinceValueDate(at) / 12);
 }
 
-/** What one token pays at month six: its class return for the term, or the floor in a black swan. */
+/** What one token pays at month six: its class return for the term, or the lower funding scenario. */
 export function paymentPerToken(apy: number, blackSwan: boolean): number {
   return 1 + overTerm(blackSwan ? pool.defaultFloorRate : apy);
 }
