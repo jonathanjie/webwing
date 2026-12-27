@@ -42,7 +42,7 @@ Complete the steps in order. Keep evidence for each check. Do not accept live ca
 ## 5. Deployment
 
 - [ ] Replace every placeholder in the mainnet parameters file and have two people review all amounts, addresses, roles and UTC dates.
-- [ ] Dry run deployment on a fork of the target chain and check the resulting configuration.
+- [ ] Dry run deployment on a fork of the target chain and check the resulting configuration. Repeat the [issuance and claim load tests](STRESS-TESTS.md) with the intended terms, asset and chain limits before choosing an operating batch size.
 - [ ] Rehearse the full lifecycle on public testnet, including lock-in, settlement, transfers, maturity, claims and at least one failure and recovery path.
 - [ ] Obtain the administrator's written acceptance of the rehearsal and reconciliation results.
 - [ ] Authorise and execute mainnet deployment without opening access to investors before the launch gate.

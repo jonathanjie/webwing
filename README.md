@@ -31,6 +31,8 @@ Read the [v0.5 white paper](docs/whitepaper/WebWing_White_Paper_v0.5.md) and [v0
 
 The [Base Sepolia deployment](docs/contracts/BASE-SEPOLIA.md) uses test USDC on chain 84532. [View the pool](https://base-sepolia.blockscout.com/address/0x2a504452e781A2ED5F9E07196bC2cA793238cfea) or [inspect the verified source](https://repo.sourcify.dev/84532/0x2a504452e781A2ED5F9E07196bC2cA793238cfea). Do not send real assets. The wallet-free public demo and the earlier [Tempo Moderato rehearsal](docs/contracts/TEMPO-TESTNET.md) remain separate.
 
+The [stress test report and instructions](docs/contracts/STRESS-TESTS.md) cover the subscription deadline, batch issuance, transfer accounting and simultaneous claims. Start rehearsal batches at 64 holders and estimate each call before issuing.
+
 ## Local contract development
 
 The contract sources are under `contracts/src`. Tests use Foundry, OpenZeppelin 5.6.1 from npm and the pinned forge-std submodule.

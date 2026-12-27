@@ -43,6 +43,8 @@ The RPC check verifies the chain, receipts, inputs, seven code hashes, pool and 
 
 ## Replay the four test scenarios
 
+For high-volume tests, see the [local stress results and reproduction steps](STRESS-TESTS.md). The stress suite reads a pinned snapshot once and runs the workload offline.
+
 Use Foundry 1.11.0 with the pinned forge-std submodule. These tests run on a local fork of the deployment block. They need no private keys and cannot broadcast transactions.
 
 ```sh

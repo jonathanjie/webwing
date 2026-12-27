@@ -5,3 +5,6 @@ work/
 contracts/out/
 contracts/cache/
 broadcast/
+
+# Local test-only fork exports, never used in public UI builds
+deployments/.stress/
