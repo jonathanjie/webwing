@@ -233,3 +233,5 @@ footer strong{color:var(--ink)}
 }
 .openReplay{padding:15px 18px;background:var(--night-raised);border-radius:var(--radius);color:var(--ink-night)}
 .openReplay:hover{background:var(--action)}
+#toggleReceipts{display:block;color:var(--action);font-size:14px;line-height:1.4;margin-top:16px;text-align:left}
+#toggleReceipts:hover{text-decoration:underline;text-underline-offset:.25em}

@@ -203,7 +203,54 @@
     ["administratorGas","Administrator gas"], ["testEligibility","Enable both subscribers"],
   ];
 
+const executionSteps = [
+    ["bridge","Receive test USDC on Base"], ["split","Fund Glider wallet"],
+    ["approveGlider","Approve Glider amount"], ["glider","Subscribe Glider"],
+    ["approveFlyer","Approve Flyer amount"], ["flyer","Subscribe Flyer and lock"],
+    ["issue","Issue all three classes"], ["propose","Propose release"],
+    ["approve","Approve release"], ["release","Release test USDC"], ["confirm","Confirm settlement"],
+  ];
+  let preparation = false;
+  function settled(s) {
+    const r = s.execution;
+    const history = preparation ? s.setup : r;
+    const status = { included:"Included", safe:"Safe", finalized:"Finalized" }[history.finality];
+    const badge = `<span class="mono good">✓ ${esc(status)}</span>`;
+    const block = r.transactions.confirm.block;
+    const confirmation = panel("Settlement confirmed",`
+      <div class="receiptSum">${money(r.released)} <small>test USDC released</small></div>
+      <p class="note">${explorer("block/"+block,"Block "+number(block))} · ${time(Date.parse(r.transactions.confirm.timestamp)/1000,true)}</p>
+      <dl>${row("Recipient",explorer("address/"+r.recipient,short(r.recipient)))}
+          ${row("Escrow after release",money(r.escrowAtConfirmation)+" USDC")}
+          ${row("Value date",time(r.valueDate,true))}
+          ${row("Maturity",time(r.maturity,true))}
+      </dl>`,`<span class="mono">PROPOSAL ${number(r.proposal)} · ${number((BigInt(r.maturity)-BigInt(r.valueDate))/86400n)} DAYS</span>`);
+    const allocations = panel("Issued positions",`<table class="holders">
+      <thead><tr><th>Class</th><th>Subscriber</th><th>Test USDC</th><th>Units issued</th></tr></thead>
+      <tbody>${s.setup.holders.map((h,i)=>`<tr>
+        <td>${explorer("address/"+s.info.tokens[i],labels[i])}</td>
+        <td data-field="Subscriber">${explorer("address/"+h.address,short(h.address))}</td>
+        <td data-field="Test USDC">${money(h.accepted)}</td>
+        <td data-field="Units issued">${money(r.issued[i])}</td>
+      </tr>`).join("")}</tbody></table>
+      <p class="hint">The first subscriber deposited ${money(r.issued[0])} test USDC. Circle CCTP delivered the remaining ${money(r.bridge.amount)} from Stellar testnet. All three USDC allowances were zero at confirmation.</p>`);
+    const payment = panel("Repayment schedule",`<dl>
+        ${row("Principal",money(r.owedAtConfirmation[1]))}
+        ${row("Floor and additional returns",money(total(r.owedAtConfirmation.slice(2))))}
+        ${row("Total at confirmation",money(total(r.owedAtConfirmation)),"total")}
+        ${row("Repayment deposits to date",money(s.book.deposited))}
+        ${row("Paid to holders",money(s.book.paid))}
+      </dl><p class="hint">The release paid the settlement recipient. The Ledger tab tracks subsequent deposits and holder payments.</p>`,unit);
+    const trail = panel(preparation ? "Setup receipts" : "Settlement receipts",
+      historyList(preparation ? setupSteps : executionSteps,history)+`
+        <p class="hint">Base and PublicNode verified ${preparation ? "all six" : "all eleven"} receipts. Network fees totaled ${esc(history.feeETH)} test ETH.</p>
+        <button type="button" id="toggleReceipts">${preparation ? "← Back to settlement receipts" : "View six setup receipts →"}</button>`,badge);
+    const replay = settlementSteps.length ? '<button type="button" class="openReplay" id="replayIssue">Rehearse issuance locally →</button>' : "";
+    return grid(confirmation+allocations+payment,trail+replay);
+  }
+
   function setup(s) {
+    if (s.execution) return settled(s);
     const r = s.setup;
     const gap = r.needed == null ? null : BigInt(r.needed);
     const amount = gap == null ? "" : `<div class="receiptSum">${money(gap)} <small>test USDC needed</small></div>`;
@@ -265,7 +312,7 @@
         ${row("Subscriber balance",money(r.atReceipt.subscriberCash)+" USDC")}
         ${row("Pool tokens minted",number(r.atReceipt.minted))}
       </dl>
-      <p class="hint">Issuance requires the full ${money(s.info.cap)} test USDC target. If funding falls short on ${time(s.info.deadline)}, the subscriber can claim a refund.</p>`);
+      <p class="hint">${BigInt(s.info.totalAccepted)===BigInt(s.info.cap) ? "The pool subsequently reached its target on "+time(s.info.lockedInAt,true)+". These balances show only the first deposit." : "Issuance requires the full "+money(s.info.cap)+" test USDC target. If the pool misses its target, the subscriber can claim a refund at the deadline."}</p>`);
     const trail = panel("Transaction history", historyList(steps,r)+
       '<p class="hint">Each link opens the public receipt in Base Sepolia Blockscout.</p>');
     const cost = panel("Test ETH used",`<dl>
@@ -286,6 +333,8 @@
     const s = current();
     const showReceipt = !local && !!s.receipt;
     const showSetup = !local && !!s.setup;
+    if (view !== "setup" || !showSetup) preparation = false;
+    el("views").querySelector("[data-view=setup]").textContent = s.execution ? "Settlement" : "Funding";
     el("views").querySelector("[data-view=setup]").hidden = !showSetup;
     el("views").querySelector("[data-view=receipt]").hidden = !showReceipt;
     el("views").classList.toggle("hasReceipt",showReceipt || showSetup);
@@ -319,6 +368,14 @@
     el("jump").onclick = () => el("views").querySelector('[data-view="checks"]').click();
     el("alerts").innerHTML = s.alerts.map(a=>`<p class="${a.severity==="urgent" ? "urgent":""}">${esc(a.message)}</p>`).join("");
     el("view").innerHTML = views[view](s);
+    const toggle = el("toggleReceipts");
+    if (toggle) toggle.onclick = () => {
+      preparation = !preparation;
+      render();
+      const first = el("view").querySelector(".receiptTrail a");
+      first.focus();
+      first.scrollIntoView({ block:"center" });
+    };
     const start = el("replayIssue");
     if (start) start.onclick=()=>{
       el("path").selectedIndex=0;
@@ -355,6 +412,14 @@
   }
   el("download").onclick=()=>{
     const s = current();
+    if (view === "setup" && s.execution && !preparation) {
+      const rows = [["chain_id","step","block","time_utc","transaction","fee_wei","finality"]];
+      for (const [key,label] of executionSteps) {
+        const t = s.execution.transactions[key];
+        rows.push([s.chainId,label,t.block,t.timestamp,t.hash,t.feeWei,s.execution.finality]);
+      }
+      return exportRows("settlement",s.execution.transactions.confirm.block,rows);
+    }
     if (view === "setup") {
       const rows = [["chain_id","step","block","time_utc","transaction","fee_wei","gas_funding_wei","finality"]];
       const r = s.setup;
@@ -402,6 +467,8 @@
       const data=await response.json();
       if (!data.checks?.length || data.pool!==current().pool) throw Error();
       if (!session && live?.receipt && live.receipt.transactions.subscribe.hash!==data.receipt?.transactions.subscribe.hash) throw Error();
+      if (!session && live?.execution &&
+        live.execution.transactions.confirm.hash!==data.execution?.transactions?.confirm?.hash) throw Error();
       if (!session && live?.setup && (live.setup.fundingWallet!==data.setup?.fundingWallet ||
         live.setup.transactions.testEligibility.hash!==data.setup?.transactions?.testEligibility?.hash)) throw Error();
       if (session) {

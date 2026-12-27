@@ -51,7 +51,9 @@ After the capture above, run this command to put the live snapshot and offline e
 node scripts/testnet/console.mjs --settlement --receipt --mode both
 ```
 
-**Funding** displays Base Sepolia balances and verifies six [setup transactions](BASE-SEPOLIA.md#settlement-setup-and-funding). Choose **Rehearse issuance locally** to open **Cohort 1 settlement**. The eleven checkpoints reconstruct the first subscription, add synthetic funds to the test subscriber and show the ten remaining calls, including each approval. Compare **Overview** and **Ledger** before and after release. The recipient receives test USDC only when the operator executes the approved proposal. A separate confirmation starts the term.
+**Settlement** opens the [confirmed Base Sepolia record](BASE-SEPOLIA.md#public-issuance-and-settlement). The three subscribers received 350,000 units and the designated settlement recipient received 350,000 test USDC. Use **Export CSV** to save the eleven receipts from the bridge through confirmation. **View six setup receipts** switches the table and CSV export to the gas and eligibility transactions. **Receipt** is the earlier 1,000 subscription. The schedule shows amounts owed at confirmation and separates them from deposits and claims.
+
+Choose **Rehearse issuance locally** to open **Cohort 1 settlement**. The eleven checkpoints reconstruct the first subscription, add synthetic funds locally and replay the ten subsequent calls. Compare **Overview** and **Ledger** before and after release. Only execution moves the cash. The administrator confirms the term in a separate transaction.
 
 The simulator runs locally with the deployed code and an example clock. Its dates, transfers and token balances are simulations. Choose **Base Sepolia** to return to the dated public snapshot. The other four scenarios retain the original 23 checkpoints and use different illustrative allocations.
 

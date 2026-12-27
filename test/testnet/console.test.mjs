@@ -7,7 +7,7 @@ import { html, serve } from "../../scripts/testnet/console.mjs";
 import { rehearse } from "../../scripts/testnet/rehearse.mjs";
 import { json } from "../../scripts/testnet/read.mjs";
 
-test("replay real receipts through all four branches and render every checkpoint without a wallet", { timeout: 90000 }, async t => {
+test("render the public report when supplied and replay the local scenarios without a wallet", { timeout: 90000 }, async t => {
   const rehearsals = await rehearse();
   assert.equal(rehearsals.length, 23);
   assert.equal(new Set(rehearsals.map(r=>r.stage)).size,7);
@@ -40,6 +40,28 @@ test("replay real receipts through all four branches and render every checkpoint
       const waiting = setup.needed!==null && BigInt(setup.needed)>0n;
       assert.equal(await account.isVisible(),waiting);
       if (waiting) assert.equal(await account.getAttribute("href"),"https://base-sepolia.blockscout.com/address/"+setup.fundingWallet);
+      const execution = await page.evaluate(()=>JSON.parse(document.getElementById("measurements").textContent).base.execution);
+      if (execution) {
+        assert.equal(await setupTab.innerText(),"Settlement");
+        assert.equal(waiting,false);
+        const trail = Object.values(execution.transactions).map(t=>t.hash);
+        assert.equal(trail.length,11);
+        assert.equal(execution.escrowAtConfirmation,"0");
+        assert.deepEqual(await page.locator(".receiptTrail a").evaluateAll(links=>links.map(a=>a.href)),
+          trail.map(hash=>"https://base-sepolia.blockscout.com/tx/"+hash));
+        assert.match(await page.locator("#view").innerText(),/350,000.00 test USDC released/);
+        assert.match(await page.locator("#view").innerText(),/379,488.361206/);
+        for (const width of [320,390,401,540,550,720,801,810,1024,1440]) {
+          await page.setViewportSize({width,height:890});
+          assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        }
+        const delivery = page.waitForEvent("download");
+        await page.click("#download");
+        const csv = readFileSync(await (await delivery).path(),"utf8").trimEnd().split(/\r?\n/);
+        assert.deepEqual(csv.slice(1).map(line=>line.split(",")[4]),trail);
+        assert.equal(csv.at(-1).split(",")[6],execution.finality);
+        await page.click("#toggleReceipts");
+      }
       const hashes = Object.values(setup.transactions).map(t=>t.hash);
       assert.equal(hashes.length,6);
       assert.deepEqual(await page.locator(".receiptTrail a").evaluateAll(links=>links.map(a=>a.href)),
@@ -54,6 +76,10 @@ test("replay real receipts through all four branches and render every checkpoint
       assert.equal(lines.length,7);
       assert.deepEqual(lines.slice(1).map(line=>line.split(",")[4]),hashes);
       assert.equal(lines.at(-1).split(",")[6],"0");
+      if (execution) {
+        await page.click("#toggleReceipts");
+        assert.equal(await page.locator(".receiptTrail a").count(),11);
+      }
     }
     const receiptTab = page.locator("[data-view=receipt]");
     if (await receiptTab.isVisible()) {

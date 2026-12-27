@@ -8,6 +8,63 @@ The [public site](https://webwing.jon-marinachain.chatgpt.site/) is a separate, 
 
 Use the [testnet lab guide](TESTNET-LAB.md) for a read-only console and disposable local wallets. The lab models obligations in USDC units and reconciles cash transfers against pool events. The dollar value of those units can change.
 
+## Public issuance and settlement
+
+**Cohort 1 reached its cap, issued all three classes and entered the Active stage on 27 December 2026. Subscriptions are closed.** The [confirmation](https://base-sepolia.blockscout.com/tx/0xbf2e0357d5d187cb4ce202c3580a82bfe7ba6cd47b0f4afaf0d01cfd1a6417bb) is in [block 77,282,994](https://base-sepolia.blockscout.com/block/77282994). At that block the pool had released all 350,000 test USDC, with zero in escrow and zero repayment deposits. The original pool and token contracts are unchanged. No further subscription funding is needed.
+
+| Class | Accepted test USDC | Units issued | Subscription |
+| --- | ---: | ---: | --- |
+| Kite | 1,000 | 1,000 | [Original deposit](#first-public-subscription) |
+| Glider | 49,000 | 49,000 | [Exact approval](https://base-sepolia.blockscout.com/tx/0x7b68b7a040ddf0feade4e539c42895a7fb42642589cb40e953c7d1eda175a13b) · [Subscription](https://base-sepolia.blockscout.com/tx/0xb8f57d58e987c269d33d513003e0baff087c864f8349d9638242a405191a1697) |
+| Flyer | 300,000 | 300,000 | [Exact approval](https://base-sepolia.blockscout.com/tx/0xf6decf062a6a64aaf32ac15fc65ca0835750ae699d187f147b6281b350275f51) · [Subscription and lock](https://base-sepolia.blockscout.com/tx/0x0527a6c1ebe3a1c4747e29a002fc1d458d897caf5be8e6f3b0fb7d6a8b5fa305) |
+| **Total** | **350,000** | **350,000** | All three allowances were zero at confirmation. |
+
+### Source of the additional 349,000
+
+A single [Stellar testnet account](https://horizon-testnet.stellar.org/accounts/GCEMTOHUI7QE3SU7TQY5P6AU4A3QZUYWRQQ6ZPZGQ433RF72Z3LI3MIJ) used [Friendbot test lumens](https://developers.stellar.org/docs/tools/lab/account#fund-account) for 22 exact-output trades on the Stellar testnet exchange. The account acquired 349,000 Circle test USDC, [approved the exact amount](https://horizon-testnet.stellar.org/transactions/6fe46a4a177f14cebb1c63dbc236cd95205aa6226d47a114a58854424c51195f) and [burned it on Stellar testnet](https://horizon-testnet.stellar.org/transactions/31a7b8f0cdf7609423be7cab7d308c2df51b00bcc3348cbbaceabab63a8dd601) through Circle CCTP V2. Circle attested the transfer from domain 27 to domain 6. The [Base Sepolia mint](https://base-sepolia.blockscout.com/tx/0x661929c72c95bc7c7b2f567431ce37c4b0be78bf23e1f924c4ce47dfb3444933) credited the Flyer subscriber in full. The protocol fee was zero. The subscriber [transferred 49,000 to Glider](https://base-sepolia.blockscout.com/tx/0xb639e541bad8657c63d989199605bef58e30a6095c386350d9657be6e6b73c7f) and retained 300,000 for its own subscription.
+
+Stellar uses seven decimal places. The same 349,000 test USDC is `3490000000000` in Stellar units and `349000000000` in CCTP and Base units. The [receipt record](../../deployments/testnet/84532/settlement.json) includes the origin transactions, Circle nonce and all eleven Base transactions from the bridge to confirmation. Their combined Base fees were 0.000008737456587926 test ETH. Stellar charges network fees separately in test XLM. Stellar testnet history may be removed at a network reset.
+
+### Issuance and cash movement
+
+| Step | Evidence on Base Sepolia |
+| --- | --- |
+| [Issue the tokens](https://base-sepolia.blockscout.com/tx/0x0282f09c91b82ba4cd72179fa6cbe0a0aa6dcad83848b0af92b47df9cd7d03c5) | The operator issued all three positions while the pool held the full 350,000 test USDC. |
+| [Propose release](https://base-sepolia.blockscout.com/tx/0x36da305a2607e6aa743cfac3c051712fafb954dd240df2d9a6c5ebe8d841a8bf) | The operator proposed the full amount under proposal 1. |
+| [Approve proposal 1](https://base-sepolia.blockscout.com/tx/0x2b71523e6f627dfe98a353433f5a9b4fa60196753c225a0d590ebb4990e112c1) | A separate authoriser address approved the proposal. |
+| [Execute release](https://base-sepolia.blockscout.com/tx/0x2555fe113bb7929a2e0e623c8e0bbc72b7eb12ab76457ea90d13ca88bc83e14f) | The operator released 350,000 to the [fixed recipient](https://base-sepolia.blockscout.com/address/0x4d1bc3b8660561E50ecD87aDB679c9Aa4316dDc2). Its balance rose from zero to 350,000 and the pool balance fell from 350,000 to zero. |
+| [Confirm settlement](https://base-sepolia.blockscout.com/tx/0xbf2e0357d5d187cb4ce202c3580a82bfe7ba6cd47b0f4afaf0d01cfd1a6417bb) | The administrator confirmed the term at 13:34:27 UTC, after reconciling the released amount. |
+
+The value date is the actual lock time, **27 December 2026 at 13:33:32 UTC**. The 182-day test term ends on **27 June 2027 at 13:33:32 UTC**. The contract recorded obligations in test USDC units. The test signers share one workspace. These receipts do not establish independent custody, real-world asset settlement or production readiness.
+
+| Recorded at confirmation | Test USDC owed | Repayment deposits |
+| --- | ---: | ---: |
+| Recovery costs | 0 | 0 |
+| Principal | 350,000 | 0 |
+| Floor return | 12,042.815148 | 0 |
+| Additional return | 17,445.546058 | 0 |
+| **Total** | **379,488.361206** | **0** |
+
+### Verify the confirmed state
+
+With Node 24 and `npm ci`, these commands require only public reads. The [settlement verifier](../../scripts/testnet/issuance.mjs) checks the original Base Sepolia receipts through Base and PublicNode, including the CCTP message, call inputs, event order, transaction senders, fees, historical balances and confirmation state. It compares the funding schedule with the deployed payment factors. It reports the lower confirmation level shared by both providers. Current balances may change after the confirmation block.
+
+```sh
+node scripts/testnet/issuance.mjs
+node scripts/testnet/console.mjs --settlement --receipt
+```
+
+The console opens on **Settlement**. **Export CSV** saves the eleven transactions shown. Choose **View six setup receipts** to switch the list and export. **Receipt** shows the first 1,000 subscription. **Ledger** shows current repayment funding.
+
+The [confirmed cohort tests](../../deploy/settlement/SettledCohort.t.sol) first read the actual confirmation state. Two isolated copies then advance to maturity locally. The principal-only copy returns the original 350,000 and keeps all positions outstanding. The fully funded copy adds 29,488.361206 synthetic test USDC to the recipient, pays the three holders 379,488.361204 in total, burns all units and records a rounding surplus of 0.000002. These simulations make no deposits, payments or burns on Base Sepolia.
+
+```sh
+git submodule update --init --recursive
+FOUNDRY_TEST=deploy/settlement forge test --network base \
+  --fork-url https://base-sepolia-rpc.publicnode.com --fork-block-number 77282994 \
+  --match-contract SettledCohortTest -vv
+```
+
 ## First public subscription
 
 At **11:55:21 UTC on 27 December 2026**, the pool accepted exactly **1,000 test USDC** from a [dedicated test subscriber](https://base-sepolia.blockscout.com/address/0xC7AD2B539743d09e53c9c00836EDeB81cd43Cd1c). The subscriber, eligibility administrator and deployer used three different addresses in the test workspace. The registry recorded a synthetic reference with no personal data.
@@ -46,7 +103,7 @@ node --test deploy/subscription/WalletReplay.test.mjs
 
 ### Rehearse a refund locally
 
-If funding falls short on 10 January 2027 at 16:00 UTC, the subscriber must call `refund()` to retrieve the deposit. Retain control of the test account. The following [fork tests](../../deploy/subscription/FirstSubscription.t.sol) start with the accepted public position and no synthetic balances. They check a full refund at the deadline and in a separate run 90 days later, after eligibility expires. The tests leave public escrow untouched.
+The public cohort reached its target, so the missed-target refund does not apply. This exercise replays the earlier state as if the remaining subscriptions never arrived. The following [fork tests](../../deploy/subscription/FirstSubscription.t.sol) start with the accepted public position and no synthetic balances. They check a full refund at the deadline and in a separate run 90 days later, after eligibility expires. The tests make no public transactions.
 
 ```sh
 FOUNDRY_TEST=deploy/subscription forge test --network base \
@@ -67,20 +124,11 @@ The [setup receipts](../../deployments/testnet/84532/settlement-setup.json) cove
 | [Administrator gas](https://base-sepolia.blockscout.com/tx/0x6f8b49bf2375aebc95cda04a6c2035158d3f33b3f67fb3a67aefe887cd62025a) | 0.00001 test ETH for confirmation |
 | [Eligibility](https://base-sepolia.blockscout.com/tx/0x58781a6a68c7336be7a3a8f48ee5f867394b2ff2f7ae8761e8df5adfab337ebd) | Two synthetic subscriber references, expiring at 16:00 UTC on 10 January 2027 |
 
-### Check the outstanding amount
+### Review the historical setup
 
-Use Node 24 after `npm ci`. Both commands are read-only. The [checker](../../scripts/testnet/settlement.mjs) verifies the receipts against Base and PublicNode and compares the three holders, balances and approvals at one recent block. The console opens on **Funding**. Use **Export CSV** there for the six setup receipts, or **Receipt** for the original subscription.
+The [setup checker](../../scripts/testnet/settlement.mjs) verifies gas and eligibility on both providers. Run `node scripts/testnet/settlement.mjs` to compare the three current holders, balances and approvals. The pool reached its target, so `remaining` is zero and `setup.needed` is null. A direct token transfer to a pool never creates a subscription.
 
-```sh
-node scripts/testnet/settlement.mjs
-node scripts/testnet/console.mjs --settlement --receipt
-```
-
-JSON amounts use six decimals for test USDC. `remaining` is room in the pool. `setup.needed` is the additional test cash required in the wallets for this [allocation](../../deploy/settlement/plan.json). A null value suspends that estimate because subscriptions closed or conditions changed. Review the current state before proceeding.
-
-The test team designated `0x9F367b4fe75A07988Ad9Ae9353a0A1Fc3455Caf9` as the [funding wallet](https://base-sepolia.blockscout.com/address/0x9F367b4fe75A07988Ad9Ae9353a0A1Fc3455Caf9) on **Base Sepolia only**. No real assets or public contributions are requested. **Never transfer USDC directly to the pool.** A direct token transfer creates no subscription and will appear as a cash discrepancy. Only a successful `subscribe` call adds to accepted principal.
-
-### Rehearse the remaining calls
+### Rehearse the original plan locally
 
 The [fork test](../../deploy/settlement/Settlement.t.sol) starts with the actual first deposit and all three eligible wallets at block 77,272,395. Only the missing 349,000 test USDC is added locally. No private key or public write is involved. With Forge 1.11.0 and the pinned submodule installed, run the tests from the repository root. The optional [trace checker](../../deploy/settlement/check-trace.mjs) compares the ten top-level calls, senders, contract inputs, transfers, issuance and settlement events with the plan.
 
@@ -103,7 +151,7 @@ FOUNDRY_TEST=deploy/settlement forge test --network base \
 | Release | The operator proposes the full amount. The authoriser approves the same proposal. The operator executes it. The [fixed recipient](https://base-sepolia.blockscout.com/address/0x4d1bc3b8660561E50ecD87aDB679c9Aa4316dDc2) receives 350,000. |
 | Confirm | The administrator confirms after the recipient balance is reconciled. The local example uses the lock-in timestamp and a 182-day term. The pool is active with no repayment deposits. |
 
-These results are simulated. Any public run must use the actual lock-in time and proposal ID from its own receipts. For an interactive reconstruction, use the [local rehearsal guide](TESTNET-LAB.md#review-the-settlement-plan).
+The table describes a simulation. The [public run](#public-issuance-and-settlement) used its own lock time and proposal ID. For an interactive reconstruction, use the [local rehearsal guide](TESTNET-LAB.md#review-the-settlement-plan).
 
 ## What was deployed
 
@@ -124,7 +172,7 @@ The deployment used the [original contracts](https://github.com/jonathanjie/webw
 ## Conditions at deployment
 
 - No wallet had eligibility. The pool held zero test USDC, accepted no subscriptions and issued no tokens. The on-chain stage was `Subscribing`. Only eligible addresses can subscribe.
-- The test cap is 350,000 USDC and the minimum is 1,000 USDC. The subscription deadline is **10 January 2027 at 16:00 UTC**. If the cap is missed, the pool enters the refund stage. The settlement deadline is 24 January 2027 at 16:00 UTC, with a 30-day confirmation grace period if the full amount is released.
+- The test cap is 350,000 USDC and the minimum is 1,000 USDC. The scheduled subscription deadline was 10 January 2027 at 16:00 UTC. The settlement deadline was set to 24 January 2027 at 16:00 UTC, with a 30-day confirmation grace period after full release. The public run completed both steps early.
 - The timelock administers the pool and registry, holds the resolver role and has a 48-hour minimum delay. The deployer has no admin role. The test roles use distinct disposable wallets in one workspace. They do not provide independent custody or multisignature controls.
 - A fresh test deployment address received [0.01 faucet ETH](https://base-sepolia.blockscout.com/tx/0xdb0cc79ec7621843076999e34b2fa9529a5eec88cf51a9a3a016e3e91a0b0669). The faucet also sent 10 test EQTY to that address. The contracts have no use for EQTY.
 - The sanctions oracle is disabled for this rehearsal. Do not put real assets, private identity records or production signing keys on this testnet. Source matching and functional checks do not constitute a security audit. The [mainnet checklist](MAINNET-CHECKLIST.md) remains separate.

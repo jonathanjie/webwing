@@ -31,10 +31,7 @@ const cap = BigInt(terms.cap);
 const gap = expected[1] + expected[2];
 const minus = (required, available) => required > available ? required - available : 0n;
 
-export function setupReceipt(step, tx, receipt, header) {
-  const entry = setup.transactions[step];
-  const grant = step === "testEligibility";
-  assert(grant || Object.hasOwn(gasRecipients, step));
+export function checkInclusion(entry, tx, receipt, header, from, to) {
   assert.equal(tx.chainId, 84532);
   assert.equal(tx.hash, entry.hash);
   assert.equal(receipt.status, "success");
@@ -47,13 +44,22 @@ export function setupReceipt(step, tx, receipt, header) {
   for (const obj of [tx, receipt]) {
     assert.equal(obj.blockHash, header.hash);
     assert.equal(obj.blockNumber, header.number);
-    assert.equal(getAddress(obj.from), grant ? eligibilityAdmin : deployer);
-    assert.equal(getAddress(obj.to), grant ? registry : gasRecipients[step]);
+    assert.equal(getAddress(obj.from), from);
+    assert.equal(getAddress(obj.to), to);
   }
-  assert.equal(tx.value, grant ? 0n : gas);
-  assert.equal(tx.input, grant ? batch : "0x");
   const fee = receipt.gasUsed * receipt.effectiveGasPrice + receipt.l1Fee;
   assert.equal(fee, BigInt(entry.feeWei));
+  return fee;
+}
+
+export function setupReceipt(step, tx, receipt, header) {
+  const entry = setup.transactions[step];
+  const grant = step === "testEligibility";
+  assert(grant || Object.hasOwn(gasRecipients, step));
+  const fee = checkInclusion(entry, tx, receipt, header, grant ? eligibilityAdmin : deployer,
+    grant ? registry : gasRecipients[step]);
+  assert.equal(tx.value, grant ? 0n : gas);
+  assert.equal(tx.input, grant ? batch : "0x");
   if (grant) {
     assert.equal(receipt.logs.length, 2);
     for (const log of receipt.logs) assert.equal(getAddress(log.address), registry);

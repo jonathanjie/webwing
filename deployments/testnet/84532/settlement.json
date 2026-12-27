@@ -1,0 +1,117 @@
+{
+  "chainId": 84532,
+  "testnet": true,
+  "pool": "0x2a504452e781A2ED5F9E07196bC2cA793238cfea",
+  "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+  "bridge": {
+    "protocol": "Circle CCTP V2",
+    "origin": "Stellar Testnet",
+    "sourceDomain": 27,
+    "destinationDomain": 6,
+    "sourceAccount": "GCEMTOHUI7QE3SU7TQY5P6AU4A3QZUYWRQQ6ZPZGQ433RF72Z3LI3MIJ",
+    "sourceToken": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "approval": "6fe46a4a177f14cebb1c63dbc236cd95205aa6226d47a114a58854424c51195f",
+    "burn": "31a7b8f0cdf7609423be7cab7d308c2df51b00bcc3348cbbaceabab63a8dd601",
+    "eventNonce": "0x91ed07f29d9968b0f3f52c4abe274de9ae99935fbf798d4c3d266cc5a3c2a467",
+    "transmitter": "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+    "recipient": "0x9F367b4fe75A07988Ad9Ae9353a0A1Fc3455Caf9",
+    "amount": "349000000000",
+    "fee": "0"
+  },
+  "transactions": {
+    "bridge": {
+      "hash": "0x661929c72c95bc7c7b2f567431ce37c4b0be78bf23e1f924c4ce47dfb3444933",
+      "block": 77282449,
+      "blockHash": "0x8cde07505658527fece6f4303b6b62cf0fed7688a3577792247e0d3263552e00",
+      "timestamp": "2026-12-27T13:32:38.000Z",
+      "feeWei": "1034661865534"
+    },
+    "split": {
+      "hash": "0xb639e541bad8657c63d989199605bef58e30a6095c386350d9657be6e6b73c7f",
+      "block": 77282647,
+      "blockHash": "0xcab980f3cae6cb773afa11a00301e6c7ea00594ddd47cc067e19a7dbf17becfd",
+      "timestamp": "2026-12-27T13:33:18.000Z",
+      "feeWei": "373031651861"
+    },
+    "approveGlider": {
+      "hash": "0x7b68b7a040ddf0feade4e539c42895a7fb42642589cb40e953c7d1eda175a13b",
+      "block": 77282665,
+      "blockHash": "0xeba09148bbc852fc79915c2afae41a28b03d8050a7985745434bd8de4a155eed",
+      "timestamp": "2026-12-27T13:33:21.000Z",
+      "feeWei": "332699651861"
+    },
+    "glider": {
+      "hash": "0xb8f57d58e987c269d33d513003e0baff087c864f8349d9638242a405191a1697",
+      "block": 77282681,
+      "blockHash": "0xb58611d5aaa071480fb8a02d5283b95f58b7370dedf03825dbbcd6fcef2d79ba",
+      "timestamp": "2026-12-27T13:33:25.000Z",
+      "feeWei": "628943651861"
+    },
+    "approveFlyer": {
+      "hash": "0xf6decf062a6a64aaf32ac15fc65ca0835750ae699d187f147b6281b350275f51",
+      "block": 77282699,
+      "blockHash": "0x593c5de955b13566d086bbc0b8a6160015b66f9524aa8e70fd849e5aada6515a",
+      "timestamp": "2026-12-27T13:33:28.000Z",
+      "feeWei": "332699203609"
+    },
+    "flyer": {
+      "hash": "0x0527a6c1ebe3a1c4747e29a002fc1d458d897caf5be8e6f3b0fb7d6a8b5fa305",
+      "block": 77282717,
+      "blockHash": "0xa41c5ab60897458f46914cf3c81b9fb66463b9e8a936a80e2a5dc4af75546178",
+      "timestamp": "2026-12-27T13:33:32.000Z",
+      "feeWei": "654293203609"
+    },
+    "issue": {
+      "hash": "0x0282f09c91b82ba4cd72179fa6cbe0a0aa6dcad83848b0af92b47df9cd7d03c5",
+      "block": 77282776,
+      "blockHash": "0x0d7f946e9c6f864c6972f48f0feb038ae67edf4bd0dc2e414b6fac08959b49e8",
+      "timestamp": "2026-12-27T13:33:44.000Z",
+      "feeWei": "2924779221417"
+    },
+    "propose": {
+      "hash": "0x36da305a2607e6aa743cfac3c051712fafb954dd240df2d9a6c5ebe8d841a8bf",
+      "block": 77282793,
+      "blockHash": "0x9e9c05d43c9e5ff75a7ee32e8ffe2ddfc093952e38c89c2c8677a51516ee8b45",
+      "timestamp": "2026-12-27T13:33:47.000Z",
+      "feeWei": "507892669601"
+    },
+    "approve": {
+      "hash": "0x2b71523e6f627dfe98a353433f5a9b4fa60196753c225a0d590ebb4990e112c1",
+      "block": 77282847,
+      "blockHash": "0x6a127f6a69bf59a12f5e28f4f535558c19d64e43e203be4f5710c6115e73f670",
+      "timestamp": "2026-12-27T13:33:58.000Z",
+      "feeWei": "378995185196"
+    },
+    "release": {
+      "hash": "0x2555fe113bb7929a2e0e623c8e0bbc72b7eb12ab76457ea90d13ca88bc83e14f",
+      "block": 77282911,
+      "blockHash": "0xeaf501d70035f1aafbbe8d1e40301d18c323ef9e55d80a2169a9acc9902e8fc4",
+      "timestamp": "2026-12-27T13:34:11.000Z",
+      "feeWei": "657263057802"
+    },
+    "confirm": {
+      "hash": "0xbf2e0357d5d187cb4ce202c3580a82bfe7ba6cd47b0f4afaf0d01cfd1a6417bb",
+      "block": 77282994,
+      "blockHash": "0x2d763db739d40f2522138e111cc48995ebb8edaf2ecec1118bd33e8346bb03a1",
+      "timestamp": "2026-12-27T13:34:27.000Z",
+      "feeWei": "912197225575"
+    }
+  },
+  "feeTotalWei": "8737456587926",
+  "proposal": "1",
+  "issued": [
+    "1000000000",
+    "49000000000",
+    "300000000000"
+  ],
+  "released": "350000000000",
+  "recipient": "0x4d1bc3b8660561E50ecD87aDB679c9Aa4316dDc2",
+  "valueDate": "1798378412",
+  "maturity": "1814103212",
+  "owedAtConfirmation": [
+    "0",
+    "350000000000",
+    "12042815148",
+    "17445546058"
+  ]
+}

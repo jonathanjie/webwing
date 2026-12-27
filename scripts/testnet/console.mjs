@@ -7,6 +7,7 @@ import { mark, wingElevation } from "../../site/src/icons.ts";
 import { readBase, json } from "./read.mjs";
 import { rehearse } from "./rehearse.mjs";
 import { verifySubscription } from "./receipt.mjs";
+import { verifyIssuance } from "./issuance.mjs";
 import { verifySetup } from "./settlement.mjs";
 
 const file = path => readFileSync(new URL("../../" + path, import.meta.url));
@@ -83,7 +84,12 @@ if (import.meta.main) {
     if (receipt && (receipt.pool !== snapshot.pool || BigInt(receipt.transactions.subscribe.block) > snapshot.height))
       throw new Error("Subscription receipt and pool snapshot disagree");
     const setup = values.settlement ? await verifySetup(snapshot) : undefined;
-    return { ...snapshot, receipt, setup };
+    const execution = values.settlement ? await verifyIssuance() : undefined;
+    if (execution && (BigInt(execution.transactions.confirm.block) > snapshot.height ||
+        snapshot.pool !== execution.pool || BigInt(execution.valueDate) !== snapshot.info.valueDate ||
+        BigInt(execution.maturity) !== snapshot.info.maturity || BigInt(execution.released) !== snapshot.info.released))
+      throw new Error("Settlement receipt and pool snapshot disagree");
+    return { ...snapshot, receipt, setup, execution };
   };
   const base = values.mode === "local" ? null : await refresh();
   const rehearsals = values.mode === "base" ? [] : await rehearse({settlement:values.settlement});
@@ -95,6 +101,7 @@ if (import.meta.main) {
   if (base) console.log("Base Sepolia block", String(base.height), base.status);
   if (base?.receipt) console.log("First subscription verified on both providers", base.receipt.finality);
   if (base?.setup) console.log("Settlement setup verified on both providers", base.setup.finality, base.setup.status);
+  if (base?.execution) console.log("Settlement confirmed on both providers", base.execution.finality);
   if (rehearsals.length) console.log("Verified local checkpoints", rehearsals.length);
   if (values.serve) {
     const server = serve({ base, rehearsals }, refresh);

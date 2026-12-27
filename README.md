@@ -31,9 +31,9 @@ Read the [v0.5 white paper](docs/whitepaper/WebWing_White_Paper_v0.5.md) and [v0
 
 The [Base Sepolia deployment](docs/contracts/BASE-SEPOLIA.md) uses test USDC on chain 84532. [View the pool](https://base-sepolia.blockscout.com/address/0x2a504452e781A2ED5F9E07196bC2cA793238cfea) or [inspect the verified source](https://repo.sourcify.dev/84532/0x2a504452e781A2ED5F9E07196bC2cA793238cfea). Do not send real assets. The wallet-free public demo and the earlier [Tempo Moderato rehearsal](docs/contracts/TEMPO-TESTNET.md) remain separate.
 
-The [first public subscription](docs/contracts/BASE-SEPOLIA.md#first-public-subscription) deposited 1,000 Circle test USDC into escrow. Run `node scripts/testnet/console.mjs --receipt` after `npm ci` to verify the public receipts and review the balances at acceptance.
+The [first public subscription](docs/contracts/BASE-SEPOLIA.md#first-public-subscription) and two further subscriptions filled the original 350,000 test USDC pool. The operator issued 1,000 Kite, 49,000 Glider and 300,000 Flyer. The administrator [confirmed settlement](docs/contracts/BASE-SEPOLIA.md#public-issuance-and-settlement) on 27 December 2026. Subscriptions closed. The 182-day term ends on 27 June 2027 at 13:33:32 UTC. The release went to the designated settlement recipient. Holder repayment is a later step.
 
-The [settlement setup](docs/contracts/BASE-SEPOLIA.md#settlement-setup-and-funding) covers the test wallets, public gas and eligibility receipts, and a local rehearsal of the remaining ten calls. Run `node scripts/testnet/console.mjs --settlement --receipt` for current funding and the first receipt.
+After `npm ci`, run `node scripts/testnet/console.mjs --settlement --receipt` to review public receipts and `node scripts/testnet/issuance.mjs` for the read-only verification record.
 
 Use the [USDC wallet lab and testnet console](docs/contracts/TESTNET-LAB.md) to inspect the deployed pool, practise subscriptions with local accounts or step through 23 repayment and refund checkpoints. After `npm ci`, run `node scripts/testnet/console.mjs` to save a read-only Base Sepolia snapshot.
 
