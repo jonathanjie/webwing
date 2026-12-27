@@ -1,5 +1,61 @@
 # WebWing design language
 
+Version 0.2 · 27 December 2026 · Public demo
+
+## What people should see first
+
+Use the aviation drawings to establish the WebWing identity. Give figures and decisions the most space on the pool, portfolio and activity screens. Keep the demo status clear before a visitor tries an action.
+
+| Surface | Primary question | Answer on the page |
+| --- | --- | --- |
+| Home | What can I try? | Explore a simulated six-month bond pool without a real wallet. |
+| How it works | What can happen to 10,000 USDT? | Compare full funding, a missed target, failed settlement and a maturity shortfall with the same initial amount. |
+| Pool | How much is in escrow and what could I receive? | Show the target and funding progress together. Put risk before the subscription form on phones. |
+| Portfolio and activity | What happened to my demo balance? | Separate a holding’s model value from the available wallet balance. Date every entry and identify demo receipts. |
+| Product guide | Where are the assumptions and unresolved terms? | Keep all eight sections in static HTML and link directly to each section. |
+
+## Identity and drawing
+
+The mark is a pair of wings joined by a braced W. Keep the ivory wordmark and warm metal mark on navy. The homepage uses the original biplane under a compass scale. The front view on the walkthrough and small silhouettes for Kite, Glider and Flyer repeat that motif.
+
+The biplane is decorative. Its panels and lines carry no monetary values. The previous vessel, model legend and money-path graphic are retired. For financial comparisons, use a labelled meter, a table or a short worked example with an amount, time and assumption.
+
+- `site/src/wing/geometry.ts` contains the three-dimensional airframe in metres. `wing/render.ts` projects its vertices into SVG.
+- `site/src/hero.ts` moves the camera once, stops after about four seconds and pauses offscreen. Reduced motion goes directly to the final drawing. No graphics library or WebGL context is required.
+- `site/src/icons.ts` holds the mark, the front elevation, the compass and the line icons. The favicon uses the same mark.
+
+## Colour and typography
+
+Use the shared variables in `site/src/styles/tokens.css`. Use local fonts from `styles/type.css`.
+
+| Role | Colour | Use |
+| --- | --- | --- |
+| Navy | `#091e30` | Navigation, aircraft and the primary balance surface |
+| Ivory | `#f9f7f1` | Headings on navy |
+| Champagne | `#e5c492` | Selected stages, navigation actions and warm accents on navy |
+| Ink | `#10283c` | Text and values on light surfaces |
+| Brass | `#826133` | Small accents on white |
+| Green and red | `#176251` and `#934334` | Gains and losses, always accompanied by a sign or text |
+
+Use Newsreader for headings, IBM Plex Sans for body copy and tabular amounts, and IBM Plex Mono for short reference labels. Right-align numeric columns. Keep units together with amounts and give each amount a visible context. Use fine rules to group rows.
+
+## Financial examples
+
+Derive the public examples from `site/src/app/data.ts`. The starting 215,000 USDT is 61.4% of the 350,000 USDT target. Apply the same rounding in the app and on the homepage. A pool short of its target must never read as fully funded.
+
+Show annual yield and six-month return separately. At 12% APY, a fully funded 10,000 USDT example returns 10,583.01 USDT including principal. The 7% lower-funding example is only one scenario. A missed target can allow a full escrow refund, while a failed purchase after cash release can leave principal at risk. Keep loss visible even when showing a positive example. Investments are closed.
+
+## Verification
+
+Run `npm run build` and `npm run test:demo`. Check the small-screen picker and desktop controls, the keyboard flow, the four examples, both motion preferences, the JavaScript-free guide and the offline release checks in [the release guide](docs/DEMO-RELEASE.md).
+
+---
+
+<details>
+<summary>Archived design draft · v0.1 · Superseded for the web demo</summary>
+
+The following draft records the original concepts. Its illustrations, product claims and styling guidance are historical.
+
 Version 0.1 · 25 November 2026 · Status: draft for the owner.
 
 This document sets the visual and verbal rules for every WebWing surface: the landing page, the product
@@ -311,3 +367,5 @@ npm run build                                   # type check and production buil
 node scripts/capture.mjs 1440 900 t=6 s=2.7 s=5.6 s=7.6
 node scripts/capture.mjs 390 844 t=6 s=5.6
 ```
+
+</details>

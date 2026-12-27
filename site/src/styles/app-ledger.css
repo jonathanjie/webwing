@@ -1,32 +1,56 @@
-.app-ledger { max-width: 880px; margin: 0; min-width: 0; }
-.ledger-head { padding-bottom: 24px; margin-bottom: 24px; border-bottom: 1px solid var(--rule); }
-.ledger-head .label { margin-bottom: 12px; }
-.ledger-head h1 { font-size: clamp(36px, 4.2vw, 56px); line-height: 1.02; letter-spacing: -0.028em; }
-.ledger-head :is([data-wallet], [data-demo-balance]) { margin-top: 16px; color: var(--ink-soft); }
-.ledger-head :is([data-wallet], [data-demo-balance]) strong { color: var(--ink); font-weight: 500; }
-.ledger-positions { display: grid; gap: 16px; }
-.ledger-positions .position-figure > span { color: var(--capital); }
-.ledger-positions .position-figure { font-size: clamp(32px, 5vw, 44px); }
-.ledger-positions .position .button-quiet { background: transparent; border-color: var(--ink); }
-.ledger-positions .position .button-quiet:hover:not(:disabled) { background: var(--silk-deep); }
-.ledger-positions .submit { margin-top: 12px; }
-.ledger-transfer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+/* Wallet positions and transaction history */
+.app-ledger { min-width: 0; }
+.ledger-head { display: grid; grid-template-columns: 1fr auto; gap: 0 18px; margin-bottom: var(--card-gap); }
+.ledger-head .label { margin-bottom: 10px; }
+.ledger-head h1 { grid-column: 1; }
+.ledger-head :is([data-demo-balance], .button, h1 + p) { grid-column: 2; grid-row: 1 / 3; align-self: end; text-align: right; color: var(--ink-soft); }
+.ledger-head [data-demo-balance] strong { display: block; font-size: 1.35rem; color: var(--ink); font-weight: 500; }
+.ledger-head > .button { color: white; width: auto; }
+.ledger-positions, .app-ledger:has(> .stage-card) { display: grid; gap: var(--card-gap); }
+.ledger-positions .holding { display: grid; grid-template-columns: 40% 1fr; padding: 0; }
+.holding-value { padding: var(--card-pad); background: radial-gradient(ellipse at 90% 6%, #1b3c50 0%, transparent 74%), var(--night); border-radius: var(--radius) 0 0 var(--radius); }
+.holding-value .label { display: flex; align-items: center; gap: 12px; }
+.holding-value .position-figure { font-size: clamp(2rem, 3.8vw, 3.6rem); margin-block: 24px 22px; }
+.holding-value small, .holding-value p:last-child { color: var(--ink-night-soft); }
+.holding-value p:last-child { max-width: 39ch; }
+.holding-details { padding: var(--card-pad); }
+.holding-details .preview { margin: 0; }
+.holding-details .preview div:first-child { padding-top: 0; }
+.ledger-positions .button, .app-ledger > .submit { width: auto; }
+.ledger-explainer { display: flex; align-items: start; gap: 12px; color: var(--ink-soft); margin-top: 24px; max-width: 76ch; line-height: 1.55; font-size: .97rem; }
+.ledger-explainer .glyph { margin-top: 3px; color: var(--brass); }
+.ledger-explainer strong { color: var(--ink); }
+.ledger-transfer { display: grid; grid-template-columns: auto 1fr; gap: 14px; margin-top: 24px; }
 .ledger-transfer label, .ledger-transfer p { grid-column: 1 / -1; }
-.ledger-transfer label { display: grid; gap: 6px; font-size: 14px; color: var(--ink-soft); }
-.ledger-transfer input { width: 100%; min-width: 0; padding: 12px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--silk-deep); color: var(--ink); font: 14px var(--mono); }
-.ledger-transfer input:focus { outline: 2px solid var(--ink); outline-offset: 2px; }
-.ledger-transfer .button { justify-content: center; }
-.ledger-transfer .field-help { margin: 0; }
-.ledger-transfer .field-help:empty { display: none; }
-.ledger-table .ledger-hash, .ledger-mobile-hash { font-family: var(--mono); color: var(--ink-soft); font-size: 12px; }
-.ledger-table .ledger-hash { text-align: right; padding-right: 0; padding-left: 16px; }
+.ledger-transfer label { display: grid; gap: 6px; font-size: .92rem; color: var(--ink-soft); }
+.ledger-transfer input { width: 100%; min-width: 0; padding: 12px; border: 1px solid #93a5ae; border-radius: var(--radius); background: white; color: var(--ink); font-size: 1rem; }
+.ledger-transfer .button { justify-self: start; margin: 0; }
+.ledger-records { background: white; border-radius: var(--radius); border: 1px solid var(--rule); }
+.ledger-table.schedule :is(td,th) { padding: 17px clamp(18px, 2vw, 32px); }
+.ledger-table .ledger-hash, .ledger-mobile-hash { font-family: var(--mono); color: var(--ink-soft); font-size: .835rem; }
+.ledger-table .ledger-hash { text-align: right; }
 .ledger-mobile-hash { display: none; }
-@media (max-width: 720px) {
-  .ledger-positions .position { padding: 18px 16px; }
-  .ledger-table.schedule th:nth-child(2), .ledger-table.schedule td:nth-child(2) { display: table-cell; }
+@media(max-width: 960px) {
+  .ledger-positions .holding { grid-template-columns: 1fr; }
+  .holding-value { border-radius: var(--radius) var(--radius) 0 0; }
+  .holding-value .position-figure { margin-block: 16px; }
+  .holding-value p:last-child { max-width: none; }
+}
+@media(max-width: 720px) {
+  .ledger-head { grid-template-columns: 100%; }
+  .ledger-head :is([data-demo-balance], .button, h1 + p) { grid-column: 1; grid-row: 3; text-align: left; justify-self: start; margin-top: 14px; }
+  .ledger-head [data-demo-balance] p { font-size: .9rem; }
+  .ledger-head [data-demo-balance] strong { font-size: 1.15rem; }
+  .ledger-positions .button:not(.ledger-transfer *) { width: 100%; }
+  .ledger-transfer { grid-template-columns: 1fr auto; gap: 12px; }
+  .ledger-transfer .button { justify-self: stretch; padding-inline: 13px; }
   .ledger-table.schedule .ledger-hash { display: none; }
-  .ledger-table.schedule td, .ledger-table.schedule th { font-size: 12px; padding-right: 8px; }
-  .ledger-table.schedule .num { padding-right: 0; white-space: normal; }
+  .ledger-table.schedule :is(td,th) { padding: 12px 10px; font-size: .875rem; }
+  .ledger-table.schedule .num { white-space: normal; }
   .ledger-unit, .ledger-mobile-hash { display: block; }
-  .ledger-mobile-hash { margin-top: 4px; font-size: 10px; overflow-wrap: anywhere; }
+  .ledger-mobile-hash { margin-top: 4px; font-size: .78rem; overflow-wrap: anywhere; }
+}
+@media(max-width: 370px) {
+  .ledger-table.schedule :is(td,th) { padding-inline: 7px; font-size: .82rem; }
+  .ledger-transfer .button { padding-inline: 10px; font-size: .93rem; }
 }

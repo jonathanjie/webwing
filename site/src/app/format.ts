@@ -10,8 +10,15 @@ export const price = new Intl.NumberFormat("en-US", { minimumFractionDigits: 4, 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const date = (value: Date) => `${value.getUTCDate()} ${MONTHS[value.getUTCMonth()]} ${value.getUTCFullYear()}`;
 
-/** "15 %". Rates in this app are whole percents. */
-export const percent = (rate: number) => `${Math.round(rate * 100)} %`;
+/** "15%". Rates in this app are whole percents. */
+export const percent = (rate: number) => `${Math.round(rate * 100)}%`;
+
+/** Keep the funding readout below 100% until the last subscription. */
+export function fundingShare(raised: number, target: number) {
+  const share = (raised / target * 100).toFixed(1);
+  if (raised < target && share === "100.0") return "< 100%";
+  return `${Number(share)}%`;
+}
 
 /** A status tag. Statuses the owner hid show nothing. */
 export const tag = (status: Status) => (HIDDEN_STATUSES.has(status) ? "" : `<span class="status status-${status}">${STATUS_LABEL[status]}</span>`);

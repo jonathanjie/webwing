@@ -5,30 +5,35 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Demo guide | WebWing</title>
   <meta name="description" content="Explore the WebWing demo, from a simulated USDT subscription to a refund, claim or loss. No real funds or wallets.">
-  <meta name="theme-color" content="#f5f1e8">
+  <meta name="theme-color" content="#091e30">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <script type="module" src="../src/guide.ts"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="nav">
-  <a class="brand" href="../" aria-label="WebWing home"><span data-mark></span><span class="wordmark">WebWing</span><span class="by">Product guide</span></a>
-  <nav class="links" aria-label="Main"><a href="../#marketplace">The Pool</a><a href="../how-it-works/">How It Works</a></nav>
-  <a class="button button-primary" href="../app/">Try the demo</a>
-</header>
-<div class="doc-layout">
-  <aside class="toc" aria-label="Contents">
+<header class="nav"><div class="wrap nav-inner">
+  <a class="brand" href="../" aria-label="WebWing home"><span data-mark></span><span class="wordmark">WebWing</span></a>
+  <nav class="links" id="primary-nav" aria-label="Main">
+    <a href="../#marketplace">The pool</a><a href="../how-it-works/">How it works</a><a href="./" aria-current="page">Guide</a>
+  </nav>
+  <a class="button button-gold" href="../app/">Open demo</a>
+  <span data-menu></span>
+</div></header>
+<main id="main" class="doc-layout">
+  <div class="doc-intro">
+    <p class="label overline">Product guide · v0.5</p>
+    <h1>Follow a demo pool</h1>
+    <p class="lede">Try all six stages without a real wallet. Every balance, date and payment is simulated. Investments are closed. Never send money to participate.</p>
+    <a class="inline" href="../how-it-works/">Compare four repayment scenarios</a>
+  </div>
+  <nav class="toc" aria-label="In this guide">
     <p class="label">In this guide</p>
     <a href="#structure">Pool structure</a><a href="#skyweb">SkyWeb example</a>
     <a href="#funding">Funding and refunds</a><a href="#tokens">Pool tokens</a>
     <a href="#income">Return examples</a><a href="#exit">Claims</a>
     <a href="#risk">Risk</a><a href="#participation">Controls</a>
-  </aside>
-  <main id="main" class="doc">
-    <p class="label">WebWing demo guide · v0.5</p>
-    <h1>Follow a demo pool</h1>
-    <p class="lede">Every date, balance and outcome is simulated. You can try all six stages without a real wallet. Investments are closed. Never send money to participate.</p>
-    <a class="inline" href="../app/">Open the demo</a>
+  </nav>
+  <div class="doc">
     <section id="structure">
       <h2>Who does what?</h2>
       <p>WebWing provides the software. In this example, SkyWeb manages a bond pool. A fund holds bonds and an administrator reconciles the records with a custodian. An investor’s claim depends on the legal documents and the cash available to the fund. A token alone cannot establish ownership of a bond.</p>
@@ -36,7 +41,7 @@
     </section>
     <section id="skyweb">
       <h2>Try the SkyWeb example</h2>
-      <p>Choose “Try demo wallet” and enter an amount in whole USDT. The initial screen shows 29 simulated subscribers and 215,000 USDT toward a 350,000 USDT target. This is sample data, not a record of money raised.</p>
+      <p>Choose “Try demo wallet” and enter an amount in whole USDT. The initial screen shows 29 simulated subscribers and 215,000 USDT toward a 350,000 USDT target. These figures are simulated. WebWing has accepted no deposits through this demo.</p>
       <p>Use the stage controls to move through time. Jumping ahead without a subscription creates a 25,000 USDT example. Reset clears the simulation. Your actions stay in this browser.</p>
     </section>
     <section id="funding">
@@ -48,7 +53,7 @@
       <h2>Pool tokens</h2>
       <p>The demo models one token per accepted USDT with no conversion fees. The final currency and fee rules remain open. A wallet’s total at lock-in sets the class for the entire position.</p>
       <p>There is no early redemption. During the example term, try sending tokens to the sample recipient in Portfolio. Live transfers would require eligible recipients. No trading venue or buyer is assured. A transfer keeps the class and leaves already accrued cash with the previous holder.</p>
-      <p>Indicative value grows from one USDT per token by the annual factor raised to elapsed calendar months divided by 12. A partial month counts in proportion to its days. At month three, model values are 1.0287 for Kite, 1.0356 for Glider and 1.0422 for Flyer. These are calculations, not bids.</p>
+      <p>Indicative value grows from one USDT per token by the annual factor raised to elapsed calendar months divided by 12. A partial month counts in proportion to its days. At month three, model values are 1.0287 for Kite, 1.0356 for Glider and 1.0422 for Flyer. You may be unable to sell at these calculated values.</p>
     </section>
     <section id="income">
       <h2>What the rates mean</h2>
@@ -76,10 +81,11 @@
       <p>A real pilot would need verified accounts, separate approvals for cash releases, an independently reviewed deployment and a full rehearsal. Access to this demo provides no eligibility, allocation or token rights.</p>
       <p><a class="inline" href="../papers/webwing-white-paper-v0.5.pdf">White paper · v0.5 PDF</a><br><a class="inline" href="../papers/webwing-litepaper-v0.5.pdf">Litepaper · v0.5 PDF</a></p>
     </section>
-  </main>
-</div>
+  </div>
+</main>
 <footer class="footer"><div class="wrap footer-inner">
   <a class="brand" href="../"><span data-mark></span><span class="wordmark">WebWing</span></a>
-  <p>Illustrative demo only. No offer or solicitation. Capital is at risk.</p><span class="mono">WebWing · 2026</span>
+  <p>Demonstration only. WebWing accepts no investments. Figures, dates and returns are illustrative. You could lose all your principal in a real investment.</p>
+  <div class="footer-papers"><a href="../app/">Open demo</a><span class="mono">WebWing · 2026</span></div>
 </div></footer>
 </body></html>

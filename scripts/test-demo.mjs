@@ -11,10 +11,11 @@ const origin = 'https://demo.invalid';
 const capture = process.env.DEMO_SCREENSHOTS;
 if (capture) mkdirSync(capture, { recursive: true });
 
+assert.ok(!existsSync(join(dist, 'pools/skyweb-cohort-1.jpg')), 'Retired pool illustration was published');
 for (const file of readdirSync(join(dist, 'assets')).filter(f => f.endsWith('.js'))) {
   assert.ok(!/window\.ethereum|eip6963:|eth_requestAccounts|eth_sendTransaction|wallet_switchEthereumChain|eth_sign|127\.0\.0\.1:8545|0x[a-f0-9]{40}\b/i.test(readFileSync(join(dist, 'assets', file), 'utf8')), file);
 }
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const issues = [];
 async function useBuild(page, width) {
   await page.addInitScript(() => {
@@ -45,7 +46,7 @@ async function exercise(width) {
   const checkWidth = async name => {
     const over = await page.evaluate(() => {
       const w = document.documentElement.clientWidth;
-      return [...document.querySelectorAll('.nav,.app-bar,.app-tabs,.hero-copy,.demo-bar,.ledger-table,.ledger-transfer,.app-columns,.app-aside,.subscribe,.amount-input,.demo-notice,.schedule,.terms-grid,.funding,.pool-head,.ledger-positions,.pool-card,.doc,.footer,.doc-layout,.panel-head,.quick button,.button,.hero .actions,.hero .lede,.ledger-head,.loss-example,.loss-example output,.reading .caption,.reading .ledger,.page-model')].filter(el => {
+      return [...document.querySelectorAll('.nav,.app-bar,.app-tabs,.hero-copy,.demo-bar,.ledger-table,.ledger-transfer,.app-columns,.app-aside,.subscribe,.amount-input,.demo-notice,.schedule,.terms-grid,.funding,.pool-head,.ledger-positions,.summary-data,.summary-heading,.nav-inner,.doc,.footer,.doc-layout,.panel-head,.quick button,.button,.hero .actions,.hero .lede,.ledger-head,.loss-example,.loss-example output,.walkthrough,.case-summary,.cash-steps,.outcomes,.outcomes button,.app-top,.demo-controls,.holding-value,.ledger-records,.panel-split,.fact-strip,.doc-intro,.toc')].filter(el => {
         const b=el.getBoundingClientRect();
         return b.width && (b.right>w+1 || b.left < -1 || el.scrollWidth>el.clientWidth+2);
       }).map(el=>[el.className,el.clientWidth,el.scrollWidth]);
@@ -75,16 +76,52 @@ async function exercise(width) {
     }
     await checkWidth(name);
     await shot(name);
+    assert.equal(await page.locator('.money-path, .pool-cover, .stage-rail, .page-model').count(), 0);
+    if (name!=='app' && width <= 880) {
+      await click('.menu-toggle');
+      assert.equal(await page.locator('.links a:visible').count(), 3);
+      assert.equal(await page.locator('.menu-toggle').getAttribute('aria-expanded'), 'true');
+      await checkWidth('expanded menu');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('.menu-toggle').getAttribute('aria-expanded'), 'false');
+      assert.equal(await page.evaluate(()=>document.activeElement.matches('.menu-toggle')), true);
+    }
+    if (name==='guide') {
+      assert.equal(await page.locator('.toc a').count(), 8);
+      await click('.toc a[href="#income"]');
+      await page.waitForSelector('.toc [aria-current="location"][href="#income"]');
+      const headingTop = await page.locator('#income h2').evaluate(n => n.getBoundingClientRect().top);
+      assert.ok(headingTop > 64 && headingTop < 240, 'Guide anchor masked by navigation');
+    }
     if (name==='how-it-works') {
-      assert.equal(await page.locator('.reading .caption:visible').count(),6);
-      await page.locator('.captions').evaluate(el => el.scrollIntoView({block:'start'}));
-      await shot('stages');
+      assert.equal(await page.locator('[data-case]:visible').count(), 4);
+      assert.equal(await content('[data-payout]'), '10,583.01');
+      for (const [id, amount, step, net] of [
+        ['missed', '10,000.00', 'You claim a refund', '0.00'],
+        ['failed', '6,000.00', 'The purchase fails', '−4,000.00'],
+        ['loss', '6,000.00', 'The issuer pays less than expected', '−4,000.00'],
+        ['full', '10,583.01', 'The fund buys bonds', '+583.01']
+      ]) {
+        await click('[data-case='+id+']');
+        assert.equal(await page.locator('[data-case][aria-pressed=true]').count(), 1);
+        assert.equal(await page.locator('[data-case='+id+']').getAttribute('aria-pressed'), 'true');
+        assert.equal(await page.locator('.cash-steps li:visible').count(), 3);
+        assert.ok((await content('.cash-steps')).includes(step));
+        assert.equal(await content('#case-content [data-payout]'), amount);
+        assert.equal(await content('.case-summary dl div:last-child dd'), net+' USDT');
+        await checkWidth('outcome '+id);
+        if (id==='loss') await shot('shortfall');
+      }
     }
     if (name==='home') {
-      assert.equal(await page.locator('.hero-still').count(),1);
+      assert.equal(await page.locator('.wing-drawing.is-still').count(),1);
+      assert.match(await content('.summary-progress'), /61\.4% of target/);
       assert.equal(await page.locator('.hero .button-primary').getAttribute('href'),'./app/');
     }
   }
+  assert.equal(await content('[data-share]'), '61.4%');
+  assert.equal(await page.locator('[data-ruler]').getAttribute('aria-valuenow'), '215000');
+  assert.deepEqual(await page.locator('[data-tier] td:last-child').allTextContents(), ['5.83%', '7.24%', '8.63%']);
   const label = page.locator('.demo-chip');
   assert.ok(await label.isVisible());
   assert.ok((await label.boundingBox()).y < 70);
@@ -98,6 +135,8 @@ async function exercise(width) {
   }
   await page.fill('[data-amount]', '10,000');
   assert.match(await content('[data-schedule]'),/10,583.01/);
+  assert.equal(await content('[data-schedule] tr:nth-child(2) td:nth-child(2)'), '5.83%');
+  assert.equal(await content('[data-schedule] tr.is-floor td:nth-child(2)'), '3.44%');
   assert.match(await content('[data-schedule]'),/10,344.08/);
   assert.match(await content('[data-loss-output]'),/6,000.00 USDT/);
   assert.match(await content('[data-loss-output]'),/4,000.00 USDT/);
@@ -202,39 +241,52 @@ async function checkDocuments() {
 async function checkGraphics() {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
   await useBuild(page, 1440);
-  await page.goto(origin + '/?t=6');
-  await page.waitForSelector('.hero-canvas.is-ready,.hero-still');
-  await page.evaluate(() => document.fonts.ready);
-  const animated = Boolean(await page.locator('.hero-canvas.is-ready').count());
-  if (animated) {
-    await page.waitForFunction(() => getComputedStyle(document.querySelector('.hero-canvas')).opacity === '1');
-    if (capture) await page.screenshot({ path: join(capture,'flight-1440.png') });
-    await page.setViewportSize({width:390,height:844});
-    await page.waitForFunction(() => document.querySelector('.hero-canvas').width === 390);
-    if (capture) await page.screenshot({path:join(capture,'flight-390.png')});
-    await page.setViewportSize({width:1440,height:900});
-    await page.goto(origin + '/how-it-works/');
-    const rail = page.locator('.stage-rail button');
-    await rail.nth(3).click();
-    await page.waitForSelector('.caption.is-current[data-stage="3"]');
-    await rail.nth(5).click();
-    await page.waitForSelector('.caption.is-current[data-stage="5"]');
-    console.log('Passed animated hero, resize and stage navigation');
-  }
-  // Emulate a device that cannot provide a WebGL context.
+  // The model is projected into SVG and should also work on devices without WebGL.
   await page.addInitScript(() => {
-    const normal = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function(type,...args) {
-      return type.startsWith('webgl') ? null : normal.call(this,type,...args);
-    };
+    HTMLCanvasElement.prototype.getContext = () => null;
   });
   await page.goto(origin+'/');
-  await page.waitForSelector('.hero-still');
+  const wing = page.locator('.wing-drawing');
+  await wing.waitFor();
+  const outline = wing.locator('[data-layer=outlines]');
+  const start = await outline.getAttribute('d');
+  assert.ok(start?.startsWith('M'));
+  await page.waitForFunction(first=>document.querySelector('[data-layer=outlines]').getAttribute('d') !== first, start);
+  await page.waitForSelector('.wing-drawing.is-still', {timeout: 9500});
+  const final = await outline.getAttribute('d');
+  assert.notEqual(start, final);
+  await page.evaluate(() => document.fonts.ready);
+  const bounds = await wing.evaluate(el => {
+    const drawing = el.getBBox();
+    const size = el.viewBox.baseVal;
+    return [drawing.x, drawing.y, size.width - drawing.x - drawing.width, size.height - drawing.y - drawing.height];
+  });
+  assert.ok(bounds.every(distance=>distance > 0), 'Aircraft drawing clipped: '+bounds);
+  if (capture) await page.screenshot({path:join(capture,'flight-1440.png')});
+  await page.setViewportSize({width:390,height:844});
+  const silhouette = await outline.boundingBox();
+  assert.ok(silhouette.width > 390 * .72 && silhouette.x >= 0 && silhouette.x + silhouette.width <= 390,
+    'The aircraft must stay legible and fully visible on phones');
+  assert.equal(await wing.locator('.wing-notes:visible').count(), 0);
+  if (capture) await page.screenshot({path:join(capture,'flight-390.png')});
+  await page.setViewportSize({width:1440,height:900});
   await page.goto(origin+'/how-it-works/');
-  assert.equal(await page.locator('.reading .caption:visible').count(),6);
-  assert.equal(await page.locator('.reading .model-legend li:visible').count(),5);
+  await page.press('[data-case=failed]', 'Enter');
+  assert.equal(await page.innerText('[data-payout]'), '6,000.00');
+  await page.press('[data-case=missed]', 'Space');
+  assert.equal(await page.innerText('[data-payout]'), '10,000.00');
+  console.log('Passed animated aircraft, resize and keyboard scenario navigation');
+  await page.goto(origin+'/');
+  await wing.waitFor();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForSelector('.wing-drawing.is-still');
+  assert.equal(await outline.getAttribute('d'), final);
+  await page.goto(origin+'/how-it-works/');
+  await page.click('[data-case=loss]');
+  assert.equal(await page.innerText('[data-payout]'), '6,000.00');
+  assert.equal(await page.locator('.cash-steps li:visible').count(), 3);
   await page.close();
-  console.log('Passed WebGL-free fallback');
+  console.log('Passed reduced motion and graphics without WebGL');
 }
 
 try {

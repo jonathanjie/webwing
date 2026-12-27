@@ -8,7 +8,7 @@ export type Row = { label: string; value: string };
 /** Key-value rows, like the Subscribe card preview. */
 export const rows = (items: Row[]) => `<dl class="preview">${items.map((row) => `<div><dt>${row.label}</dt><dd>${row.value}</dd></div>`).join("")}</dl>`;
 
-/** The one focal figure of a card: a serif number and its unit. */
+/** The one focal figure of a card: a tabular number and its unit. */
 export const figure = (value: string, unit: string) => `<p class="position-figure"><span>${value}</span><small>${unit}</small></p>`;
 
 /** A primary action. `data-action` names it; the view binds the click. */

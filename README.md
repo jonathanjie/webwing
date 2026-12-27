@@ -1,6 +1,6 @@
 # WebWing
 
-[Explore the public demo](https://webwing.jon-marinachain.chatgpt.site/) · [Try a sample pool](https://webwing.jon-marinachain.chatgpt.site/app/) · [Read the guide](https://webwing.jon-marinachain.chatgpt.site/guide/)
+[Explore the public demo](https://webwing.jon-marinachain.chatgpt.site/) · [Compare four repayment examples](https://webwing.jon-marinachain.chatgpt.site/how-it-works/) · [Try a sample pool](https://webwing.jon-marinachain.chatgpt.site/app/) · [Read the guide](https://webwing.jon-marinachain.chatgpt.site/guide/)
 
 WebWing models how a project financing pool could work. The SkyWeb example follows a subscription from escrow to a refund or a possible payment at maturity. **Investments are closed.** The public demo uses a fictional balance, fixed example dates and a simulated recipient. Never send money or connect a real wallet to use it.
 
@@ -17,9 +17,9 @@ npm run test:demo
 
 - `npm run dev` serves the source on http://127.0.0.1:4180/ by default.
 - `npm run build` type-checks and builds the four pages under `site/` into `dist/`. Static builds use the simulation even if a local devnet variable is set.
-- `npm run test:demo` uses the compiled files, checks links and responsive layouts, and runs the six scenarios without a server, wallet or blockchain. Set `DEMO_SCREENSHOTS` to a local directory to capture the screens.
+- `npm run test:demo` uses the compiled files, checks the responsive layout, aircraft animation and reduced-motion view, compares four repayment outcomes, and runs the six demo stages without a server, wallet or blockchain. Set `DEMO_SCREENSHOTS` to a local directory to capture the screens.
 - [Release notes](docs/DEMO-RELEASE.md) describe the files shared with ChatGPT Sites, verification steps and the static fallback.
-- [Design language](DESIGN-LANGUAGE.md) describes the drafting grid, aircraft, pool vessel, colours and type. The v0.5 demo copy supersedes earlier marketing examples.
+- [Design language](DESIGN-LANGUAGE.md) covers the aircraft drawings, typography, colour, financial tables and risk disclosures. The original concept draft is archived at the end.
 
 ## Demo assumptions
 

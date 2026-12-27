@@ -1,4 +1,5 @@
 import "../../styles/app-ledger.css";
+import { glyph } from "../../icons";
 import { type ClassName, demoRecipient, indicativePrice, paymentPerToken, redemptionDate, stageInfo, tierByName, tiers } from "../data";
 import { cents, date, escapeHtml, percent, price, usdt } from "../format";
 import { claim, claimRefund, connect, inEscrow, isBusy, isLive, onChange, setBusy, state, tokens, transfer, walletUsdt } from "../store";
@@ -11,9 +12,9 @@ export function mountPortfolio(root: HTMLElement): () => void {
   if (isLive) return mountLivePortfolio(root);
   let draft: Draft | null = null;
   root.innerHTML = `<div class="app-ledger">
-    <header class="ledger-head"><p class="label">Cohort 1 · SkyWeb</p><h1>Demo portfolio</h1><div data-demo-balance></div></header>
+    <header class="ledger-head"><p class="label overline">SkyWeb Bond Pool · Cohort 1</p><h1>Demo portfolio</h1><div data-demo-balance></div></header>
     <div class="ledger-positions" data-positions></div>
-    <p class="card-next">No early redemption. This simulation lets you transfer to a sample recipient before maturity. Real transfers would require an eligible recipient and a buyer may be unavailable.</p>
+    <div class="ledger-explainer">${glyph("info")}<p><strong>No early redemption.</strong> During the term, you can transfer tokens to a sample recipient. Real transfers would require an eligible recipient, and a buyer may be unavailable.</p></div>
   </div>`;
   const wallet = root.querySelector<HTMLElement>("[data-demo-balance]")!;
   const positions = root.querySelector<HTMLElement>("[data-positions]")!;
@@ -38,9 +39,13 @@ export function mountPortfolio(root: HTMLElement): () => void {
     const due = state().stage === "matured" || blackSwan;
     const label = blackSwan ? "Lower funding example" : due ? "Fully funded example" : "Indicative value";
     const value = count * (due ? paymentPerToken(apy, blackSwan) : unitPrice);
-    return `<section class="position">
-      <h2>${cls} · ${label}</h2>
-      ${figure(cents.format(value), "USDT")}
+    return `<section class="position holding">
+      <div class="holding-value dark">
+        <h2 class="label">${glyph(cls, 22)} ${cls} · ${label}</h2>
+        ${figure(cents.format(value), "USDT")}
+        <p>${due ? "Payment assumes the amount shown is available to claim." : "This model value is based on time elapsed since the value date. A buyer may offer less."} You could receive nothing.</p>
+      </div>
+      <div class="holding-details">
       ${rows([
         { label: "Tokens", value: usdt.format(count) },
         { label: "Class APY", value: percent(apy) },
@@ -49,8 +54,8 @@ export function mountPortfolio(root: HTMLElement): () => void {
         { label: "Lower example · 7% APY", value: `${cents.format(count * paymentPerToken(apy, true))} USDT` },
         { label: "Model maturity", value: date(redemptionDate) },
       ])}
-      <p class="card-next">These examples assume funding. Actual payments could be zero.</p>
       ${due ? actionButton("claim", "Simulate claim", isBusy()) : draft?.cls === cls ? transferForm(draft) : `<button class="button button-quiet" type="button" data-action="transfer" data-class="${cls}"${isBusy() ? " disabled" : ""}>Simulate transfer</button>`}
+      </div>
     </section>`;
   }
 
@@ -60,7 +65,7 @@ export function mountPortfolio(root: HTMLElement): () => void {
     const canTransfer = stage === "locked" || stage === "term";
     if (draft && (!canTransfer || !held[draft.cls])) draft = null;
     wallet.innerHTML = connected
-      ? `<p>Demo balance · <strong>${cents.format(walletUsdt())} USDT</strong></p>`
+      ? `<p>Demo wallet balance<strong>${cents.format(walletUsdt())} USDT</strong></p>`
       : `<button class="button button-quiet" type="button" data-action="connect">Try demo wallet</button>`;
 
     // Keep the active form node in place on store updates, including its focused input.

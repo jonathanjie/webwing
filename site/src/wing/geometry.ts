@@ -1,34 +1,15 @@
-// The WebWing flyer: an early biplane drawn as an engineering plate. One pool is one flyer.
-//
-//   Fabric panels between the ribs  = capital. They fill from the centre outward as subscriptions arrive.
-//   Struts and bracing wires        = the documented claims that join the parties. The wires are the "web":
-//                                     take one away and the structure is no longer safe.
-//   The launch rail below            = the asset (the bond). The pool flies only once it is bought.
-//   Holdings at the strut tops       = investor positions. Cash runs to them along the wires.
-//   Month six                        = landing. Lower-wing holdings leave; upper-wing holdings fly on.
-//
-// Scene units, y up, z forward (towards the viewer at yaw 0), x along the span. Wright-style proportions:
-// span 12, chord 2, gap 1.8 between the wings.
+// The WebWing biplane. Distances are in metres. X follows the span, Y is vertical,
+// and Z points to the front. The same geometry serves every camera position.
 
 export type Point3 = [number, number, number];
-
-export type Cell = {
-  polygon: Point3[];
-  center: Point3;
-  /** Rank from the centre outward, 0..1. Panels fill with capital in this order. */
-  order: number;
-  /** True for the lower wing: the holdings redeemed at month six in the story. */
-  exits: boolean;
-};
-
-export type Holding = { point: Point3; exits: boolean; cashPath: Point3[] };
 
 export type FlyerGeometry = {
   /** Closed outlines of the wings, the elevator and the rudders. */
   outlines: Point3[][];
   /** The four wing spars (leading and trailing edge of each wing), drawn heaviest. */
   spars: Point3[][];
-  cells: Cell[];
+  /** The fabric over the central bays, one panel per wing. */
+  fabric: Point3[][];
   /** Ribs, struts and booms, each segment once. */
   frame: [Point3, Point3][];
   /** The bracing wires between the wings. */
@@ -37,11 +18,6 @@ export type FlyerGeometry = {
   fineRibs: [Point3, Point3][];
   /** Where struts meet spars: drawn as ring nodes. */
   joints: Point3[];
-  holdings: Holding[];
-  /** The centre of the flyer, between the wings: where capital enters. */
-  center: Point3;
-  /** The launch rail: where the asset sits. */
-  rail: Point3;
 };
 
 export const HALF_SPAN = 6;
@@ -67,7 +43,7 @@ function closedLoop(points: Point3[]): Point3[] {
 export function buildFlyer(): FlyerGeometry {
   const outlines: Point3[][] = [];
   const spars: Point3[][] = [];
-  const cells: Cell[] = [];
+  const fabric: Point3[][] = [];
   const frame: [Point3, Point3][] = [];
   const wires: [Point3, Point3][] = [];
   const fineRibs: [Point3, Point3][] = [];
@@ -112,24 +88,11 @@ export function buildFlyer(): FlyerGeometry {
       for (let s = 0; s < chordSamples; s++) fineRibs.push([wingPoint(upper, x, s / chordSamples), wingPoint(upper, x, (s + 1) / chordSamples)]);
     }
 
-    // Fabric panels: one per rib bay, split at mid-chord so the fill reads as a lattice of panels.
-    for (let k = 0; k < 2 * BAYS; k++) {
-      const x0 = ribStations[k];
-      const x1 = ribStations[k + 1];
-      for (const [f0, f1] of [
-        [0, 0.5],
-        [0.5, 1],
-      ]) {
-        const polygon: Point3[] = [];
-        for (let s = 0; s <= 4; s++) polygon.push(wingPoint(upper, x0, f0 + ((f1 - f0) * s) / 4));
-        for (let s = 4; s >= 0; s--) polygon.push(wingPoint(upper, x1, f0 + ((f1 - f0) * s) / 4));
-        const center = wingPoint(upper, (x0 + x1) / 2, (f0 + f1) / 2);
-        cells.push({ polygon, center, order: Math.abs(center[0]) / HALF_SPAN + (upper ? 0 : 0.01) + f0 * 0.02, exits: !upper });
-      }
-    }
+    const panel: Point3[] = [];
+    for (let s = 0; s <= chordSamples; s++) panel.push(wingPoint(upper, -STRUTS[1], s / chordSamples));
+    for (let s = chordSamples; s >= 0; s--) panel.push(wingPoint(upper, STRUTS[1], s / chordSamples));
+    fabric.push(closedLoop(panel));
   }
-  // Rank the fill order, so that a target that is half reached fills exactly half of the panels.
-  [...cells].sort((a, b) => a.order - b.order).forEach((cell, rank, all) => (cell.order = rank / (all.length - 1)));
 
   // Struts and the bracing web: at each strut station, front and rear struts join the wings; in each bay
   // between neighbouring struts, two wires cross in the front plane and two in the rear plane.
@@ -152,9 +115,17 @@ export function buildFlyer(): FlyerGeometry {
   // Forward elevator: two small surfaces on booms ahead of the wings. Twin rudders behind.
   const elevatorZ = [3.6, 4.5];
   for (const y of [0.32, -0.32]) {
+    for (let k = -3; k <= 3; k++) {
+      fineRibs.push([[k * .35, y, elevatorZ[1]], [k * .375, y, elevatorZ[0]]]);
+    }
     outlines.push(closedLoop([[-1.4, y, elevatorZ[1]], [1.4, y, elevatorZ[1]], [1.5, y, elevatorZ[0]], [-1.5, y, elevatorZ[0]]]));
   }
+  for (const x of [-0.375, 0.375]) {
+    frame.push([[x * 3, -.32, elevatorZ[0]], [x * 3, .32, elevatorZ[0]]]);
+    frame.push([[x * 2.8, -.32, elevatorZ[1]], [x * 2.8, .32, elevatorZ[1]]]);
+  }
   for (const x of [-0.45, 0.45]) {
+    for (let y = -.5; y <= .5; y += .25) fineRibs.push([[x, y, -3], [x, y, -3.6]]);
     outlines.push(closedLoop([[x, -0.75, -3.0], [x, 0.75, -3.0], [x, 0.75, -3.6], [x, -0.75, -3.6]]));
   }
   for (const x of [-0.5, 0.5]) {
@@ -164,19 +135,5 @@ export function buildFlyer(): FlyerGeometry {
     }
   }
 
-  // Holdings sit at the outer strut tops (upper wing) and strut feet (lower wing), on the leading edge.
-  const center: Point3 = [0, 0, 0.6];
-  const holdings: Holding[] = [];
-  for (const x of stations.filter((station) => Math.abs(station) > 1)) {
-    for (const upper of [true, false]) {
-      const end = wingPoint(upper, x, 0.06);
-      const cashPath: Point3[] = [center];
-      // Along the nearest strut to its wing, then out along the spar.
-      cashPath.push(wingPoint(upper, Math.sign(x) * 0.6, 0.06));
-      for (let k = 1; k <= 16; k++) cashPath.push(wingPoint(upper, Math.sign(x) * 0.6 + ((x - Math.sign(x) * 0.6) * k) / 16, 0.06));
-      holdings.push({ point: end, exits: !upper, cashPath });
-    }
-  }
-
-  return { outlines, spars, cells, frame, wires, fineRibs, joints, holdings, center, rail: [0, -2.6, 1.6] };
+  return { outlines, spars, fabric, frame, wires, fineRibs, joints };
 }

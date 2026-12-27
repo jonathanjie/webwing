@@ -18,8 +18,8 @@ export function mountActivity(root: HTMLElement): () => void {
         <td class="ledger-hash">${hash}</td></tr>`;
     }).join("");
     root.innerHTML = `<div class="app-ledger">
-      <header class="ledger-head"><p class="label">${isLive ? "Activity" : "Cohort 1 · SkyWeb"}</p><h1>${isLive ? "Your transactions" : "Demo activity"}</h1></header>
-      ${(isLive ? liveItems.length : items.length) ? `<table class="schedule ledger-table"><thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col" class="num">Amount</th><th scope="col" class="ledger-hash">${isLive ? "Hash" : "Demo ID"}</th></tr></thead><tbody>${body}</tbody></table>` : emptyState("You have no activity yet.", "#/", "View pool")}
+      <header class="ledger-head"><p class="label overline">${isLive ? "Activity" : "SkyWeb Bond Pool · Cohort 1"}</p><h1>${isLive ? "Your transactions" : "Demo activity"}</h1></header>
+      ${(isLive ? liveItems.length : items.length) ? `<div class="ledger-records"><table class="schedule ledger-table"><thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col" class="num">Amount</th><th scope="col" class="ledger-hash">${isLive ? "Hash" : "Demo ID"}</th></tr></thead><tbody>${body}</tbody></table></div>` : emptyState("You have no activity yet.", "#/", "View pool")}
     </div>`;
   };
   render();

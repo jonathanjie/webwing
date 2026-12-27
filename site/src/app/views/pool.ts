@@ -1,98 +1,109 @@
-import "../../styles/app-pool.css";
 // The pool page: the first pool's funding, tiers, terms and documents, with a card in the aside that
 // changes with the stage (subscribe, refund, tokens, payment).
 //
 // Focal point: how far the pool is to its target (the raised figure and the funding ruler).
 // Signature: the redemption payment is worked out from the amount typed in the Subscribe card.
-import { documents, facts, hasTokens, indicativePrice, openTerms, parties, paymentPerToken, pool, redemption, redemptionDate, stageInfo, tierByName, tierRange, tiers } from "../data";
-import { cents, date, percent, price, escapeHtml, tag, usdt } from "../format";
+import "../../styles/app-pool.css";
+import { glyph } from "../../icons";
+import { documents, facts, hasTokens, indicativePrice, openTerms, paymentPerToken, pool, redemption, redemptionDate, stageInfo, tierByName, tierRange, tiers } from "../data";
+import { cents, date, percent, price, escapeHtml, fundingShare, tag, usdt } from "../format";
 import { claim, claimRefund, connect, inEscrow, isBusy, isLive, mintedClass, onChange, paymentDue, poolRaised, setBusy, state as store, subscribe, tokens, walletUsdt } from "../store";
 import { mountLivePool } from "../chain/runtime";
 import { actionButton, figure, stageCard, type Row } from "./parts";
 
-const ROOT = "../";
 const QUICK_AMOUNTS = tiers.map((tier) => tier.from); // one button for the start of each tier
 
 
 // ------------------------------------------------------------------------------------------------ markup
 
-function rulerTicks() {
-  const ticks: string[] = [];
-  const step = 25_000;
-  for (let value = 0; value <= pool.target; value += step) {
-    const major = value % 50_000 === 0;
-    const left = (value / pool.target) * 100;
-    ticks.push(`<span class="tick${major ? " is-major" : ""}" style="left:${left}%">${major ? `<i>${value === 0 ? "0" : `${value / 1000}k`}</i>` : ""}</span>`);
-  }
-  return ticks.join("");
-}
-
-function moneyPath() {
-  const [issuer, vehicle, investors] = parties;
-  const node = (x: number, name: string, role: string, capital = false) => `
-    <circle cx="${x}" cy="56" r="22" class="path-node"/>${capital ? `<circle cx="${x}" cy="56" r="7" class="path-capital"/>` : ""}
-    <text x="${x}" y="104" class="path-name">${name}</text>
-    <text x="${x}" y="124" class="path-role">${role}</text>`;
-  return `<svg class="money-path" viewBox="0 0 720 190" role="img" aria-label="In this model the fund holds bonds. At maturity holders can claim available funds.">
-    <defs><marker id="arrowhead" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="path-arrow"/></marker></defs>
-    <path d="M122 56H330" class="path-asset"/><text x="226" y="40" class="path-label">Bonds</text>
-    <path d="M390 56H598" class="path-cash" marker-end="url(#arrowhead)"/><text x="494" y="40" class="path-label">Claims if funded</text>
-    ${node(90, issuer.name, "Issues the bonds")}${node(360, vehicle.name, "Holds the bonds", true)}${node(630, investors.name, "Hold pool tokens")}
-    <path d="M90 160H630M90 152V168M630 152V168" class="path-operator"/>
-    <text x="360" y="184" class="path-role">WebWing · software and records</text>
-  </svg>`;
-}
+const termYield = (apy: number) => `${((paymentPerToken(apy, false) - 1) * 100).toFixed(2)}%`;
 
 function page() {
   return `
     <div class="app-columns demo-pool">
       <section class="pool-head">
         <div class="pool-title">
-          <p class="label">${pool.cohort} <span aria-hidden="true"> / </span> ${pool.series}</p>
+          <p class="label overline">Fixed income <span>·</span> ${pool.cohort}</p>
           <h1>${pool.name}</h1>
-          <p class="pool-state"><i class="state-dot" aria-hidden="true"></i><strong data-status></strong><span data-closes></span></p>
         </div>
-        <figure class="pool-cover"><img src="${ROOT}pools/skyweb-cohort-1.jpg" alt="Presentation model of the pool: a frosted vessel of balsa units on a plinth" width="1440" height="880"></figure>
+        <div class="pool-state">
+          <strong><i class="state-dot" aria-hidden="true"></i><span data-status></span></strong>
+          <span data-closes></span>
+        </div>
       </section>
-
 
       <section class="funding" aria-labelledby="funding-heading">
-        <h2 id="funding-heading" class="visually-hidden">Funding</h2>
         <div class="funding-figure">
-          <p class="hero-figure"><span data-raised></span><small data-funding-label></small></p>
-          <p class="funding-of">Target <strong>${usdt.format(pool.target)} USDT</strong> · <span data-share></span></p>
+          <div>
+            <h2 id="funding-heading" class="label" data-funding-label></h2>
+            <p class="hero-figure"><span data-raised></span><small>USDT</small></p>
+          </div>
+          <div class="funding-of">
+            <strong data-share></strong>
+            <span>of ${usdt.format(pool.target)} USDT<span class="target-suffix"> target</span></span>
+          </div>
         </div>
-        <div class="ruler" role="meter" aria-valuemin="0" aria-valuemax="${pool.target}" aria-label="Raised so far" data-ruler>
-          <div class="ruler-track"><span class="ruler-fill" data-fill></span><span class="ruler-yours" data-yours></span></div>
-          <div class="ruler-ticks" aria-hidden="true">${rulerTicks()}</div>
+        <div class="ruler" role="meter" aria-valuemin="0" aria-valuemax="${pool.target}" aria-label="Share of target" data-ruler>
+          <div class="ruler-track"><span class="ruler-fill" data-fill></span></div>
         </div>
         <dl class="fact-strip">
+          <div><dt>Sample APY</dt><dd>${Math.round(tiers[0].apy * 100)}–${percent(tiers[tiers.length - 1].apy)}</dd></div>
+          <div><dt>Fixed term</dt><dd>${pool.termMonths} months</dd></div>
           <div><dt>Demo wallets</dt><dd data-subscribers></dd></div>
           <div><dt data-deadline-label></dt><dd data-deadline></dd></div>
-          <div><dt>Sample APY</dt><dd class="fact-wrap"><span class="nowrap">${percent(tiers[0].apy)}–${percent(tiers[tiers.length - 1].apy)}</span></dd></div>
-          <div><dt>Term</dt><dd>6 months, fixed</dd></div>
         </dl>
-        <p class="fund-risk"><strong>Risk</strong> Payments depend on available cash. You could lose all your principal.</p>
+        <div class="fund-risk">${glyph("info")}<p><strong>Capital at risk.</strong> Payment depends on available cash. You could lose all your principal.</p></div>
       </section>
+
+      <aside class="app-aside" aria-label="Your pool position">
+        <form class="subscribe" data-subscribe novalidate>
+          <h2>Simulate a subscription</h2>
+          <p class="form-intro">Enter an amount in demo USDT to compare payments at maturity.</p>
+          <label class="amount-field"><span>Amount</span>
+            <span class="amount-input"><input type="text" inputmode="numeric" maxlength="9" autocomplete="off" data-amount aria-describedby="amount-help"><em>USDT</em></span>
+          </label>
+          <div class="quick">${QUICK_AMOUNTS.map((value) => `<button type="button" data-quick="${value}">${usdt.format(value)}</button>`).join("")}<button type="button" data-quick="max">Max</button></div>
+          <p class="field-help" id="amount-help" role="status" data-help></p>
+          <p class="tier-next" data-tier-next></p>
+          <dl class="preview">
+            <div><dt>Tokens at lock-in</dt><dd data-units></dd></div>
+            <div><dt>In escrow until</dt><dd>Target or ${date(pool.closes)}</dd></div>
+            <div><dt>Return tier</dt><dd data-tier-now></dd></div>
+            <div><dt>If fully funded</dt><dd data-first></dd></div>
+            <div><dt>Demo balance</dt><dd data-balance>—</dd></div>
+          </dl>
+          <label class="accept"><input type="checkbox" data-accept><span>I understand that this is a simulation and no money will move.</span></label>
+          <button class="button button-primary submit" type="submit" data-submit></button>
+          <p class="stage-tip">Skip ahead without subscribing to try a 25,000 USDT example.</p>
+          <p class="result" role="status" aria-live="polite" data-result></p>
+        </form>
+        <section class="position" data-position hidden aria-labelledby="position-heading">
+          <h2 id="position-heading">Demo position</h2>
+          <p class="position-figure"><span data-position-amount></span><small>USDT</small></p>
+          <p class="position-state">In simulated escrow. Try “Target missed” or “Locked in” below.</p>
+        </section>
+        <div data-stage-card aria-live="polite"></div>
+      </aside>
 
       <div class="app-content">
         <section class="panel" aria-labelledby="tiers-heading">
-          <header class="panel-head"><h2 id="tiers-heading">Illustrative tiers</h2><p>Based on your total at lock-in</p></header>
+          <header class="panel-head"><h2 id="tiers-heading">Return tiers</h2><p>Based on the wallet total at lock-in</p></header>
           <table class="schedule tiers">
-            <thead><tr><th scope="col">Tier</th><th scope="col">Total in USDT</th><th scope="col" class="num">APY</th></tr></thead>
+            <thead><tr><th scope="col">Tier</th><th scope="col">Total in USDT</th><th scope="col" class="num">APY</th><th scope="col" class="num">6 months</th></tr></thead>
             <tbody>${tiers
               .map((tier) => {
                 const [low, high] = tierRange(tier);
-                return `<tr data-tier="${tier.name}"><td><strong>${tier.name}</strong></td><td class="range">${usdt.format(low)}–${usdt.format(high)}</td><td class="num">${percent(tier.apy)}</td></tr>`;
+                return `<tr data-tier="${tier.name}"><td><strong>${glyph(tier.name, 22)}${tier.name}</strong></td><td class="range">${usdt.format(low)}–${usdt.format(high)}</td><td class="num">${percent(tier.apy)}</td><td class="num">${termYield(tier.apy)}</td></tr>`;
               })
               .join("")}</tbody>
           </table>
+          <p class="table-note">APY is the annual rate. The six-month return assumes full funding.</p>
         </section>
 
         <section class="panel" aria-labelledby="schedule-heading">
-          <header class="panel-head"><h2 id="schedule-heading">Possible outcomes</h2><p>On <strong data-schedule-amount></strong> · <span data-schedule-tier></span> · model date ${date(redemptionDate)} ${tag("illustrative")}</p></header>
+          <header class="panel-head"><h2 id="schedule-heading">Possible outcomes</h2><p>On <strong data-schedule-amount></strong> · <span data-schedule-tier></span> · ${date(redemptionDate)}</p></header>
           <table class="schedule">
-            <thead><tr><th scope="col">At month six</th><th scope="col" class="num">APY</th><th scope="col" class="num">USDT</th></tr></thead>
+            <thead><tr><th scope="col">At month six</th><th scope="col" class="num">Return</th><th scope="col" class="num">USDT</th></tr></thead>
             <tbody data-schedule></tbody>
           </table>
           <section class="loss-example" aria-labelledby="loss-title">
@@ -103,59 +114,26 @@ function page() {
             <output for="recovery" data-loss-output></output>
           </section>
         </section>
-
-        <section class="panel" aria-labelledby="terms-heading">
-          <header class="panel-head"><h2 id="terms-heading">Demo assumptions</h2><p>${pool.series}</p></header>
-          <dl class="terms-grid">${facts.map((fact) => `<div><dt>${fact.label}</dt><dd>${fact.value}</dd></div>`).join("")}</dl>
-        </section>
-
-        <section class="panel" aria-labelledby="path-heading">
-          <header class="panel-head"><h2 id="path-heading">Who owes what</h2></header>
-          <div class="path-scroll">${moneyPath()}</div>
-        </section>
-
-        <section class="panel panel-split" aria-labelledby="documents-heading">
-          <div>
-            <header class="panel-head"><h2 id="documents-heading">Documents</h2></header>
-            <ul class="doc-list">${documents
-              .map((doc) => `<li><a href="${doc.href}"><strong>${doc.title}</strong><small>${doc.meta}</small></a></li>`)
-              .join("")}</ul>
-          </div>
-          <div>
-            <header class="panel-head"><h2>Open terms</h2></header>
-            <ul class="open-mini">${openTerms.map((term) => `<li>${term}${tag("open")}</li>`).join("")}</ul>
-          </div>
-        </section>
       </div>
 
-      <aside class="app-aside" aria-label="Your pool position">
-        <form class="subscribe" data-subscribe novalidate>
-          <h2>Try a subscription</h2>
-          <p class="form-intro">Use sample USDT. Skipping ahead starts a 25,000 USDT example if you haven’t subscribed.</p>
-          <label class="amount-field"><span>Amount</span>
-            <span class="amount-input"><input type="text" inputmode="numeric" maxlength="9" autocomplete="off" data-amount aria-describedby="amount-help"><em>USDT</em></span>
-          </label>
-          <div class="quick">${QUICK_AMOUNTS.map((value) => `<button type="button" data-quick="${value}">${usdt.format(value)}</button>`).join("")}<button type="button" data-quick="max">Max</button></div>
-          <p class="field-help" id="amount-help" role="status" data-help></p>
-          <p class="tier-next" data-tier-next></p>
-          <dl class="preview">
-            <div><dt>New tokens at lock-in</dt><dd data-units></dd></div>
-            <div><dt>Held in escrow until</dt><dd>Target or ${date(pool.closes)}</dd></div>
-            <div><dt>Return tier</dt><dd data-tier-now></dd></div>
-            <div><dt>Funded target</dt><dd data-first></dd></div>
-            <div><dt>Demo balance</dt><dd data-balance>—</dd></div>
-          </dl>
-          <label class="accept"><input type="checkbox" data-accept><span>I understand that this is a simulation and no money will move.</span></label>
-          <button class="button button-primary submit" type="submit" data-submit></button>
-          <p class="result" role="status" aria-live="polite" data-result></p>
-        </form>
-        <section class="position" data-position hidden aria-labelledby="position-heading">
-          <h2 id="position-heading">Demo position</h2>
-          <p class="position-figure"><span data-position-amount></span><small>USDT</small></p>
-          <p class="position-state">In simulated escrow. Try “Target missed” or “Locked in” below.</p>
-        </section>
-        <div data-stage-card aria-live="polite"></div>
-      </aside>
+      <section class="panel" aria-labelledby="terms-heading">
+        <header class="panel-head"><h2 id="terms-heading">Demo assumptions</h2><p>${pool.series}</p></header>
+        <dl class="terms-grid">${facts.map((fact) => `<div><dt>${fact.label}</dt><dd>${fact.value}</dd></div>`).join("")}</dl>
+        <a class="explain-link" href="../how-it-works/">${glyph("book")} Compare four repayment scenarios</a>
+      </section>
+
+      <section class="panel panel-split" aria-labelledby="documents-heading">
+        <div>
+          <header class="panel-head"><h2 id="documents-heading">Documents</h2></header>
+          <ul class="doc-list">${documents
+            .map((doc) => `<li><a href="${doc.href}">${glyph("file")}<span><strong>${doc.title}</strong><small>${doc.meta}</small></span></a></li>`)
+            .join("")}</ul>
+        </div>
+        <div>
+          <header class="panel-head"><h2>Open terms</h2></header>
+          <ul class="open-mini">${openTerms.map((term) => `<li>${term}${tag("open")}</li>`).join("")}</ul>
+        </div>
+      </section>
     </div>`;
 }
 
@@ -237,18 +215,14 @@ export function mountPool(root: HTMLElement) {
     const raised = poolRaised();
     const stage = store().stage;
     const locked = hasTokens(stage);
-    const yours = locked ? tokens()[mintedClass()] : 0;
     $(".funding").dataset.phase = locked ? "locked" : stage;
-    $("[data-funding-label]").textContent = locked ? "USDT · locked in" : stage === "missed" ? "USDT still in escrow" : "demo USDT in escrow";
+    $("[data-funding-label]").textContent = locked ? "Locked at close" : stage === "missed" ? "Remaining in escrow" : "In escrow";
     $("[data-deadline-label]").textContent = locked ? "Model lock-in" : "Model close";
     $("[data-deadline]").textContent = date(locked ? stageInfo("locked").now : pool.closes);
     $("[data-raised]").textContent = usdt.format(raised);
-    const percentRaised = Math.round((raised / pool.target) * 100);
-    $("[data-share]").textContent = raised < pool.target && percentRaised === 100 ? "< 100 %" : `${percentRaised} %`;
+    $("[data-share]").textContent = fundingShare(raised, pool.target);
     $("[data-fill]").style.width = `${(raised / pool.target) * 100}%`;
-    $("[data-yours]").style.width = `${(yours / pool.target) * 100}%`;
-    $("[data-yours]").hidden = yours === 0;
-    $("[data-ruler]").setAttribute("aria-valuetext", `${usdt.format(raised)} USDT${locked ? `; your tokens: ${usdt.format(yours)}` : ""}`);
+    $("[data-ruler]").setAttribute("aria-valuetext", `${usdt.format(raised)} of ${usdt.format(pool.target)} USDT`);
     $("[data-ruler]").setAttribute("aria-valuenow", String(raised));
     $("[data-subscribers]").textContent = String(pool.subscribers + (subscribed() > 0 ? 1 : 0));
   }
@@ -293,9 +267,9 @@ export function mountPool(root: HTMLElement) {
     renderRecovery();
     $("[data-schedule]").innerHTML = `
       <tr><td>Principal</td><td class="num"></td><td class="num">${cents.format(payment.principal)}</td></tr>
-      <tr><td>Return for six months</td><td class="num">${percent(payment.tier.apy)}</td><td class="num">${cents.format(payment.earned)}</td></tr>
+      <tr><td>Income at ${percent(payment.tier.apy)} APY</td><td class="num">${termYield(payment.tier.apy)}</td><td class="num">${cents.format(payment.earned)}</td></tr>
       <tr class="is-total"><td>If fully funded</td><td class="num"></td><td class="num"><strong>${cents.format(payment.total)}</strong></td></tr>
-      <tr class="is-floor"><td>Lower funding <span class="row-note">7% APY example. No minimum is assured.</span></td><td class="num">7 %</td><td class="num">${cents.format(payment.floor)}</td></tr>`;
+      <tr class="is-floor"><td>Lower funding <span class="row-note">${percent(pool.defaultFloorRate)} APY example. No minimum is assured.</span></td><td class="num">${termYield(pool.defaultFloorRate)}</td><td class="num">${cents.format(payment.floor)}</td></tr>`;
   }
 
   function renderCard() {
@@ -304,7 +278,10 @@ export function mountPool(root: HTMLElement) {
     $("[data-help]").textContent = problem ?? "";
     amountInput.disabled = isBusy();
     acceptBox.disabled = isBusy();
-    root.querySelectorAll<HTMLButtonElement>("[data-quick]").forEach((b) => b.disabled = isBusy());
+    root.querySelectorAll<HTMLButtonElement>("[data-quick]").forEach((button) => {
+      button.disabled = isBusy();
+      button.setAttribute("aria-pressed", String(draft.amount === Number(button.dataset.quick)));
+    });
     amountInput.setAttribute("aria-invalid", String(Boolean(problem)));
     $("[data-units]").textContent = problem ? "—" : usdt.format(draft.amount);
     const payment = redemption(holding());
@@ -325,6 +302,7 @@ export function mountPool(root: HTMLElement) {
       submit.textContent = problem ? "Simulate subscription" : `Simulate ${usdt.format(draft.amount)} USDT`;
       submit.disabled = Boolean(problem) || !draft.accepted;
     }
+    $(".stage-tip").hidden = subscribed() > 0;
     $("[data-position]").hidden = subscribed() === 0;
     $("[data-position-amount]").textContent = usdt.format(subscribed());
   }

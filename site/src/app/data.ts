@@ -44,7 +44,7 @@ export function tierRange(tier: Tier): [number, number] {
 
 /**
  * The share of principal earned over the term. The rates are APYs (compounded), so six months of 18 % APY
- * earns 8.63 %, not 9 %. The page shows the APY; these shares only work out the amounts.
+ * earns 8.63%. The table and payout examples use this same term conversion.
  */
 const overTerm = (apy: number) => (1 + apy) ** (pool.termMonths / 12) - 1;
 
@@ -65,12 +65,6 @@ export const facts = [
   { label: "Subscription", value: "No cancellation before close. If the target is missed, each subscriber can claim a refund from escrow." },
   { label: "Failed settlement", value: "After lock-in, unreleased cash and later recoveries can fund principal-only claims. Money already released may be lost." },
   { label: "Related party", value: "SkyWeb and WebWing share a development team." },
-];
-
-export const parties = [
-  { name: "Bond issuer" },
-  { name: "Example fund" },
-  { name: "Investors" },
 ];
 
 export const documents = [
