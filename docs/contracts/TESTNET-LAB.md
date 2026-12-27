@@ -21,6 +21,8 @@ node scripts/testnet/console.mjs
 
 Open that file in a browser. A saved file shows a dated snapshot. For a local page with a manual **Refresh** button, run `node scripts/testnet/console.mjs --serve` and use the loopback URL printed in the terminal. Refreshes within 20 seconds can share a result. There is no background monitoring or notification service. For JSON, run `node scripts/testnet/read.mjs`.
 
+To review the [first public subscription](BASE-SEPOLIA.md#first-public-subscription), run `node scripts/testnet/console.mjs --receipt`. The **Receipt** tab links all six public transactions. **Export CSV** on this tab saves the transaction hashes, fees in wei and the test USDC amounts for each step. Add `--receipt` to `--mode both` for a combined file after the local capture. The stand-alone receipt check is `node scripts/testnet/receipt.mjs`.
+
 The reader compares the block hash, pool data and USDC balance between Base and PublicNode at two blocks behind the lower head. The block must be recent and can still change. The event scan starts at deployment and uses a provider with sufficient history. The reader rechecks the last block hash before reusing events. If a refresh fails, the viewer retains the previous timestamp and displays a warning. Check the timestamp and any alerts before using a figure.
 
 **Checks** covers seven WebWing runtime hashes, asset and contract bindings, expected roles, dates, payment factors, governance delay, issued balances, receipts and reserves. Every nonzero USDC movement into or out of the pool is matched to an operation by transaction, sender, recipient, amount and count. An unexpected transfer requires review even when the closing balance agrees. **Activity** shows up to 40 recent operational events. **Ledger** shows payments in priority order. **Export CSV** exports the displayed block.
@@ -59,7 +61,7 @@ Try two other outcomes after **Reset**.
 - Subscribe 1,000.000001 and **Close below target**. Claim the exact refund and verify the restored 150,000 wallet balance.
 - Request 150,000 with partial acceptance enabled. The pool accepts its remaining 135,000 and leaves zero allowance. Choose **Fail after 40% release** and claim 81,000. Funding the remainder enables another 54,000 claim. The wallet returns to 150,000 without a return on principal.
 
-**Clear approval** removes an unused token allowance. Switching accounts clears the acceptance choice. The **Ineligible** account lets you check how the app explains restricted participation.
+**Clear approval** removes an unused token allowance. Switching accounts or completing a subscription clears the draft amount and consent choices. When the wallet is empty, the app shows the accepted position, remaining approval and available room in the pool. The **Ineligible** account lets you check how the app explains restricted participation.
 
 Try sending units **after** a partial payment. The seller keeps the amount funded before the transfer. The recipient receives only later payments on those units. A wallet can hold several classes. The app submits the form for the selected class, and switching accounts clears unfinished transfers. For reconciliation, add the wallet's fractional amounts across classes before rounding down to six decimals.
 

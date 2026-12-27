@@ -81,6 +81,8 @@ test("the local USDC app handles both investor and operations steps", { timeout:
       assert.equal(await allowance(),0n);
       await subscribe();
       await text("Accepted: 25,000 USDC");
+      assert.equal(await page.getByLabel(/I accept the pool/).isChecked(),false);
+      assert.equal(await page.getByLabel("Amount in USDC",{exact:true}).inputValue(),"");
       assert.equal(await read(0),125000_000000n);
       await ledger.locator("#refresh").click();
       await ledger.locator("#view").filter({hasText:"240,000.00"}).waitFor();
@@ -166,6 +168,7 @@ test("the local USDC app handles both investor and operations steps", { timeout:
       await page.setViewportSize({width:320,height:810});
       await subscribe("150000",true);
       await text("Accepted: 135,000 USDC");
+      assert.equal(await page.locator('input[name="partial"]').isChecked(),false);
       await fits();
       assert.equal(await read(0),15000_000000n);
       assert.equal(await allowance(),0n);

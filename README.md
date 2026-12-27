@@ -31,6 +31,8 @@ Read the [v0.5 white paper](docs/whitepaper/WebWing_White_Paper_v0.5.md) and [v0
 
 The [Base Sepolia deployment](docs/contracts/BASE-SEPOLIA.md) uses test USDC on chain 84532. [View the pool](https://base-sepolia.blockscout.com/address/0x2a504452e781A2ED5F9E07196bC2cA793238cfea) or [inspect the verified source](https://repo.sourcify.dev/84532/0x2a504452e781A2ED5F9E07196bC2cA793238cfea). Do not send real assets. The wallet-free public demo and the earlier [Tempo Moderato rehearsal](docs/contracts/TEMPO-TESTNET.md) remain separate.
 
+The [first public subscription](docs/contracts/BASE-SEPOLIA.md#first-public-subscription) deposited 1,000 Circle test USDC into escrow. Run `node scripts/testnet/console.mjs --receipt` after `npm ci` to verify the public receipts and review the balances at acceptance.
+
 Use the [USDC wallet lab and testnet console](docs/contracts/TESTNET-LAB.md) to inspect the deployed pool, practise subscriptions with local accounts or step through 23 repayment and refund checkpoints. After `npm ci`, run `node scripts/testnet/console.mjs` to save a read-only Base Sepolia snapshot.
 
 The [stress test report and instructions](docs/contracts/STRESS-TESTS.md) cover the subscription deadline, batch issuance, transfer accounting and simultaneous claims. Start rehearsal batches at 64 holders and estimate each call before issuing.

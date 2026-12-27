@@ -46,7 +46,7 @@ function bind(root: HTMLElement, render: () => void) {
   return () => { stop(); root.removeEventListener("click", click); };
 }
 export function mountLivePool(root: HTMLElement) {
-  let amount = "10000", accepted = false, partial = false, problem = "";
+  let problem = "";
   root.innerHTML = `<nav class="crumbs" aria-label="Breadcrumb"><a href="./">Pools</a><span>/</span><span>${terms.name}</span></nav>
     <section class="pool-head"><div class="pool-title"><p class="label">${terms.manager} · ${isReplica ? "SW-1 · USDC rehearsal" : terms.series}</p><h1>${terms.name} <span class="cohort">${terms.cohort}</span></h1><p class="pool-state"><strong><i class="state-dot" aria-hidden="true"></i><span data-live-stage></span></strong></p></div></section>
     <div class="app-columns"><div class="app-content"><section class="funding" data-live-funding></section><section class="panel"><header class="panel-head"><h2>Return tiers</h2><p>Set by your total in the pool · targets</p></header><table class="schedule tiers"><thead><tr><th>Tier</th><th>Your total, ${assetSymbol}</th><th class="num">APY</th></tr></thead><tbody data-live-tiers></tbody></table></section><section class="panel"><header class="panel-head"><h2>Terms</h2></header><p>${isReplica ? "Each unit of principal is owed in test USDC. Its dollar value can change. " : ""}The lower funding example assumes 7% APY. Claims depend on available cash and can be zero.</p></section></div>
@@ -54,33 +54,52 @@ export function mountLivePool(root: HTMLElement) {
   const $ = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const form = $<HTMLFormElement>("[data-live-subscribe]");
   let lastWallet: string | undefined;
+  let lastAccepted: bigint | undefined;
   const render = () => {
-    const { pool, holder, address, balance, pending, error, timestamp } = liveSnapshot();
-    if (address !== lastWallet) {
+    const { pool, holder, address, balance, allowance, pending, error, timestamp } = liveSnapshot();
+    // Preserve drafts during polling, but require fresh consent after any accepted amount changes.
+    if (address !== lastWallet || holder?.accepted !== lastAccepted) {
       lastWallet = address;
-      accepted = partial = false;
+      lastAccepted = holder?.accepted;
       problem = "";
-      form.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach(box => box.checked = false);
+      form.reset();
+      if (holder?.accepted || balance < 10_000n * UNIT) $<HTMLInputElement>("#live-amount").value = "";
     }
     const label = pool ? ["Subscribing", "Target missed", "Locked in", "Settlement failed", timestamp < pool.valueDate ? "Waiting for value date" : "In term", pool.funded.every(x => x === 0n) ? "Awaiting payment" : "Payment due", "Resolved"][pool.stage] : "Pool unavailable";
     $("[data-live-stage]").textContent = label;
     const room = pool ? pool.cap - pool.totalAccepted : 0n;
-    const share = pool?.cap ? pool.totalAccepted * 10000n / pool.cap : 0n;
+    const rounded = pool?.cap ? (pool.totalAccepted * 10000n + pool.cap / 2n) / pool.cap : 0n;
+    const share = room > 0n && rounded === 10000n ? 9999n : rounded;
     $("[data-live-funding]").innerHTML = pool ? `<div class="funding-figure"><p class="hero-figure"><span>${money(pool.totalAccepted)}</span><small>${assetSymbol}</small></p><p class="funding-of"><strong>${money(pool.cap)}</strong>target · ${Number(share) / 100}%</p></div><div class="ruler" role="meter" aria-label="Raised so far" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Number(share) / 100}"><div class="ruler-track"><span class="ruler-fill" style="width:${share / 100n}.${(share % 100n).toString().padStart(2,"0")}%"></span></div><div class="ruler-ticks" aria-hidden="true">${Array.from({length:15},(_,i)=>`<span class="tick${i%2===0?' is-major':''}" style="left:${i*100/14}%">${i%2===0?`<i>${money(pool.cap*BigInt(i)/14n/1000n,0)}k</i>`:''}</span>`).join('')}</div></div><dl class="fact-strip"><div><dt>Deadline</dt><dd>${day(pool.deadline)}</dd></div><div><dt>Value date</dt><dd>${day(pool.valueDate)}</dd></div><div><dt>Payment date</dt><dd>${day(pool.maturity)}</dd></div><div><dt>Minimum</dt><dd>${money(pool.minimum)} ${assetSymbol}</dd></div></dl>` : error ? "" : "<p>Loading pool…</p>";
     $("[data-live-tiers]").innerHTML = tiers.map((tier,i)=>`<tr class="${holder?.accepted && holder.cls===i?'is-current':''}"><td>${tier.name}</td><td class="range">${pool?money(pool.tierFloors[i]):'—'}+</td><td class="num">${Math.round(tier.apy*100)}%</td></tr>`).join('');
-    form.hidden = !(pool?.stage === 0 && address && holder?.eligible && !holder.frozen);
+    form.hidden = !(pool?.stage === 0 && address && holder?.eligible && !holder.frozen && balance > 0n);
     $("[data-live-balances]").innerHTML = `<p>Wallet balance: ${money(balance)} ${assetSymbol}</p>${rows([{label:"Room left",value:`${money(room)} ${assetSymbol}`}])}`;
     form.querySelector<HTMLButtonElement>("button")!.disabled = !!pending;
     $("[data-live-problem]").textContent = problem;
     const action = !pool ? "" : !address ? button("connect","Connect wallet",!!pending) : pool.stage === 0 && holder && !holder.eligible ? "<p>Not eligible</p>" : pool.stage === 1 && holder?.accepted ? button("refund","Claim refund",!!pending) : pool.stage >= 2 && holder?.accepted && !holder.minted ? button("mint","Claim pool tokens",!!pending) : "";
-    $("[data-live-position]").innerHTML = pool ? stageCard({label:"Your position",figure:figure(money(holder?.accepted??0n),assetSymbol),next:`Accepted: ${money(holder?.accepted??0n)} ${assetSymbol}`,action}) + (pool.stage===3 || pool.stage>=5 ? fundedCard():"") : "";
+    const escrow = pool?.stage === 0 && holder?.accepted;
+    const emptyWallet = pool?.stage === 0 && holder?.eligible && balance === 0n;
+    const detail = emptyWallet ? [
+      { label:"Wallet balance", value:`0 ${assetSymbol}` },
+      { label:"Unused approval", value:`${money(allowance)} ${assetSymbol}` },
+      { label:"Room left", value:`${money(room)} ${assetSymbol}` },
+    ] : undefined;
+    $("[data-live-position]").innerHTML = pool ? stageCard({
+      label:escrow ? `In escrow · ${tiers[holder.cls].name}` : "Your position",
+      figure:figure(money(holder?.accepted??0n),assetSymbol),
+      rows:detail,
+      next:emptyWallet && !escrow ? `Add test ${assetSymbol} to this wallet to subscribe.` : `Accepted: ${money(holder?.accepted??0n)} ${assetSymbol}`,
+      action,
+    }) + (pool.stage===3 || pool.stage>=5 ? fundedCard():"") : "";
     $("[data-live-status]").innerHTML = status();
   };
-  const input = (event: Event) => { const field = event.target as HTMLInputElement; if (field.name === "amount") amount = field.value; if (field.name === "accepted") accepted = field.checked; if (field.name === "partial") partial = field.checked; };
   const submit = (event: Event) => {
     event.preventDefault();
     const { pool, holder, balance } = liveSnapshot();
-    if (!pool || !holder?.eligible || holder.frozen) return;
+    if (form.hidden || !pool || !holder?.eligible || holder.frozen) return;
+    const fields = new FormData(form);
+    const amount = String(fields.get("amount") ?? "").trim();
+    const accepted = fields.has("accepted"), partial = fields.has("partial");
     try {
       if (!/^\d+(\.\d{1,6})?$/.test(amount)) throw Error("Enter an amount with up to six decimals.");
       const units = parseUnits(amount,6);
@@ -93,9 +112,9 @@ export function mountLivePool(root: HTMLElement) {
       void chainSource.subscribe(units,partial);
     } catch (e) { problem = (e as Error).message; render(); }
   };
-  root.addEventListener("input",input); root.addEventListener("submit",submit);
+  form.addEventListener("submit",submit);
   const stop = bind(root,render);
-  return () => { stop(); root.removeEventListener("input",input); root.removeEventListener("submit",submit); };
+  return () => { stop(); form.removeEventListener("submit",submit); };
 }
 // Calculate the indicative factor with integer arithmetic. APY is a target, not a market price.
 function indicativeFactor(factor: bigint, elapsed: bigint, duration: bigint) {

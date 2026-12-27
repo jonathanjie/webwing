@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { mark, wingElevation } from "../../site/src/icons.ts";
 import { readBase, json } from "./read.mjs";
 import { rehearse } from "./rehearse.mjs";
+import { verifySubscription } from "./receipt.mjs";
 
 const file = path => readFileSync(new URL("../../" + path, import.meta.url));
 const text = path => file(path).toString("utf8");
@@ -69,10 +70,19 @@ export function serve({ base, rehearsals }, refresh = readBase, port = 0) {
 if (import.meta.main) {
   const { values } = parseArgs({ options: {
     mode: { type: "string", default: "base" }, serve: { type: "boolean" },
+    receipt: { type: "boolean" },
     output: { type: "string", default: "work/WebWing-Testnet.html" },
   } });
   if (!["base","local","both"].includes(values.mode)) throw new Error("Use --mode base, local or both");
-  const base = values.mode === "local" ? null : await readBase();
+  if (values.mode === "local" && values.receipt) throw new Error("The receipt requires Base Sepolia. Use --mode base or both.");
+  const refresh = async () => {
+    const receipt = values.receipt ? await verifySubscription() : undefined;
+    const snapshot = await readBase();
+    if (receipt && (receipt.pool !== snapshot.pool || BigInt(receipt.transactions.subscribe.block) > snapshot.height))
+      throw new Error("Subscription receipt and pool snapshot disagree");
+    return { ...snapshot, receipt };
+  };
+  const base = values.mode === "local" ? null : await refresh();
   const rehearsals = values.mode === "base" ? [] : await rehearse();
   const output = resolve(values.output);
   if (!output.endsWith(".html")) throw new Error("Use a .html output file");
@@ -80,9 +90,10 @@ if (import.meta.main) {
   writeFileSync(output, html({ base, rehearsals }), { mode: 0o600 });
   console.log("Saved", output);
   if (base) console.log("Base Sepolia block", String(base.height), base.status);
+  if (base?.receipt) console.log("First subscription verified on both providers", base.receipt.finality);
   if (rehearsals.length) console.log("Verified local checkpoints", rehearsals.length);
   if (values.serve) {
-    const server = serve({ base, rehearsals });
+    const server = serve({ base, rehearsals }, refresh);
     server.on("listening", () => console.log("Testnet viewer at http://127.0.0.1:" + server.address().port + "/"));
   }
 }

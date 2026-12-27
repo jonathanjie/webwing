@@ -1,0 +1,67 @@
+{
+  "chainId": 84532,
+  "testnet": true,
+  "subscriber": "0xC7AD2B539743d09e53c9c00836EDeB81cd43Cd1c",
+  "pool": "0x2a504452e781A2ED5F9E07196bC2cA793238cfea",
+  "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+  "assetSymbol": "USDC",
+  "decimals": 6,
+  "amount": "1000000000",
+  "partial": false,
+  "eligibleUntil": 1799596800,
+  "classAtSubscription": "Kite",
+  "funding": {
+    "router": "0x94cC0AaC535CCDB3C01d6787D6413C739ae12bc4",
+    "pair": "0x46880b404CD35c165EDdefF7421019F8dD25F4Ad",
+    "wrappedETH": "0x4200000000000000000000000000000000000006",
+    "feeTier": 3000,
+    "spentWei": "3786490687724626",
+    "limitWei": "3797850159787800",
+    "gasPerAccountWei": "10000000000000"
+  },
+  "transactions": {
+    "swap": {
+      "hash": "0x76fffe2bce45e04cb2a4517bbb9e4a531b5791832941c8ec359be53d2d1f639e",
+      "block": 77253112,
+      "blockHash": "0xf23616f45b477417b99d194778e5311edb790a95d0af2888e481bea1c00da85a",
+      "timestamp": "2026-12-27T11:54:51.000Z",
+      "feeWei": "923488628362"
+    },
+    "adminGas": {
+      "hash": "0x9a10330c14e96645c42d68b3ce0d34ca871ba11e9b59baef7042221df52323cb",
+      "block": 77253200,
+      "blockHash": "0x1e40a1ebe563e626b37ca53009437c17ebb68b6770020838a694e29cd478c705",
+      "timestamp": "2026-12-27T11:55:08.000Z",
+      "feeWei": "126002434820"
+    },
+    "subscriberGas": {
+      "hash": "0x68c3f8134a3498d1bf21954e58a1669ec438ffb3d4ca28057a9c9644515181b3",
+      "block": 77253216,
+      "blockHash": "0xb833d5c45c25cdaa201e2a456e7c9b0fbc6ad6562371e2a2441915fcad0e9ef3",
+      "timestamp": "2026-12-27T11:55:12.000Z",
+      "feeWei": "126002434820"
+    },
+    "eligibility": {
+      "hash": "0x0abc4e93baa13d0886648949227673cbf74bb8d0e791dd671b4521527c106048",
+      "block": 77253233,
+      "blockHash": "0xcc84106f3cdef2f36dc18b316658b1edc189c9caa4eae31116f6ab2dc28ae712",
+      "timestamp": "2026-12-27T11:55:15.000Z",
+      "feeWei": "293936812531"
+    },
+    "approve": {
+      "hash": "0x9844f81b32443b3ee5011ab757bfd25a93385480e0c8d6b8977accc059afd0c4",
+      "block": 77253248,
+      "blockHash": "0x9a00a8bdf4b00d8947d06ff5b0c82f9129525862db4d192d0921478a0d04a0e8",
+      "timestamp": "2026-12-27T11:55:18.000Z",
+      "feeWei": "332624374032"
+    },
+    "subscribe": {
+      "hash": "0x32f8eaa0f739966a1aef846b41f862d09cb69f4f9236a1e77327f2c2721a2e95",
+      "block": 77253262,
+      "blockHash": "0x2a06b7704decfc76122c76e8a24bd89edc1b1ef9a27e90f7e6fa3d5ca1966984",
+      "timestamp": "2026-12-27T11:55:21.000Z",
+      "feeWei": "834068374032"
+    }
+  },
+  "feeTotalWei": "2636123058597"
+}

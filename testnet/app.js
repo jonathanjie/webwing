@@ -27,7 +27,7 @@
   const total = list => list.reduce((n,x) => n + BigInt(x), 0n);
   const short = hash => hash.slice(0,8) + "…" + hash.slice(-6);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
-  const explorer = (path, label) => `<a href="https://base-sepolia.blockscout.com/${esc(path)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
+  const explorer = (path, label) => `<a href="https://base-sepolia.blockscout.com/${esc(path)}" target="_blank" rel="noopener noreferrer" title="${esc(path.split("/").at(-1))}">${esc(label)}<svg class="outbound" aria-hidden="true" viewBox="0 0 12 12"><path d="M2 10 10 2M3 2h7v7"/></svg></a>`;
   const soft = str => `<span class="note">${esc(str)}</span>`;
   const row = (label, value, cls = "") => `<div class="row ${cls}"><dt>${esc(label)}</dt><dd>${value}</dd></div>`;
   const panel = (title, body, side = "") => `<section class="panel"><div class="heading"><h2>${esc(title)}</h2>${side}</div>${body}</section>`;
@@ -38,7 +38,7 @@
   let live = base;
   let session = lab;
   let local = !base;
-  let view = "summary";
+  let view = base?.receipt ? "receipt" : "summary";
   let refreshError = "";
   const current = () => session || (local ? byId.get(el("scenario").value) : live);
 
@@ -108,7 +108,8 @@
   }
   function summary(s) {
     const x = s.info;
-    const percent = Number(BigInt(x.totalAccepted) * 10000n / BigInt(x.cap)) / 100;
+    const rounded = Number((BigInt(x.totalAccepted) * 10000n + BigInt(x.cap)/2n) / BigInt(x.cap)) / 100;
+    const percent = BigInt(x.totalAccepted) < BigInt(x.cap) ? Math.min(99.99,rounded) : 100;
     const metric = (key, val, detail) => `<div class="metric"><span class="eyebrow">${key}</span><div class="number">${val}</div><div class="hint">${detail}</div></div>`;
     const main = `<div class="panel metrics">${metric("Accepted · test USDC",
       `<div class="amounts">${money(x.totalAccepted)} ${soft(percent + "% of target")}</div>`,
@@ -167,9 +168,69 @@
     return grid(checks,origin+note(s));
   }
 
-  const views = { summary, cash:ledger, events:activity, checks:controls };
+  const steps = [
+    ["swap","Acquire test USDC"],
+    ["adminGas","Fund administrator gas"],
+    ["subscriberGas","Fund subscriber gas"],
+    ["eligibility","Set test eligibility"],
+    ["approve","Approve exact amount"],
+    ["subscribe","Subscribe to escrow"],
+  ];
+  function receipt(s) {
+    const r = s.receipt;
+    const tx = r.transactions.subscribe;
+    const asTime = iso => time(Date.parse(iso)/1000,true);
+    const state = { included:"Included", safe:"Safe", finalized:"Finalized" }[r.finality];
+    const name = r.finality === "finalized" ? "Finalized on Base Sepolia" : r.finality === "safe"
+      ? "Safe on Base Sepolia · Awaiting finality" : "Included on Base Sepolia · Awaiting confirmation";
+    const badge = `<span class="mono good">✓ ${esc(state)}</span>`;
+    const ref = (a,label) => explorer("address/"+a,label || short(a));
+    const order = panel("Subscription receipt", `
+      <div class="receiptSum">${money(r.amount)} <small>test USDC</small></div>
+      <p class="note">Accepted in full · ${asTime(tx.timestamp)}</p>
+      <dl>
+        ${row("Subscription block",explorer("block/"+tx.block,number(tx.block)))}
+        ${row("Test subscriber",ref(r.subscriber))}
+        ${row("Pool",ref(r.pool,"SkyWeb · Cohort 1"))}
+        ${row("Class at acceptance",esc(r.classAtSubscription))}
+        ${row("Cash asset",ref(r.asset,"Circle test USDC"))}
+      </dl>
+      <p class="hint">${esc(name)}. All six receipts and the balances at subscription matched across Base and PublicNode. Checked ${asTime(r.checkedAt)}.</p>`,badge);
+    const after = panel("At acceptance",`<dl>
+        ${row("Held in escrow",money(r.atReceipt.escrow)+" USDC","total")}
+        ${row("Released",money(r.atReceipt.released)+" USDC")}
+        ${row("Unused approval",money(r.atReceipt.allowance)+" USDC")}
+        ${row("Subscriber balance",money(r.atReceipt.subscriberCash)+" USDC")}
+        ${row("Pool tokens minted",number(r.atReceipt.minted))}
+      </dl>
+      <p class="hint">Issuance requires the full ${money(s.info.cap)} test USDC target. If funding falls short on ${time(s.info.deadline)}, the subscriber can claim a refund.</p>`);
+    const trail = panel("Transaction history", `<ol class="receiptTrail">${steps.map(([id,label],i)=>{
+      const item=r.transactions[id];
+      return `<li><span class="mono">${String(i+1).padStart(2,"0")}</span>
+        <div>${label}<small>Block ${number(item.block)}</small></div>
+        <span class="mono">${explorer("tx/"+item.hash,short(item.hash))}</span></li>`;
+    }).join("")}</ol>
+    <p class="hint">Each link opens the public receipt in Base Sepolia Blockscout.</p>`);
+    const cost = panel("Test ETH used",`<dl>
+      ${row("USDC swap",esc(r.spentETH))}
+      ${row("Network fees",esc(r.feeETH))}
+      </dl><p class="hint">The swap used faucet ETH on Base Sepolia. The fees cover all six transactions, including the two gas transfers.</p>`);
+    return grid(order+after,trail+cost);
+  }
+  function exportRows(label, height, rows) {
+    const url = URL.createObjectURL(new Blob([rows.map(r=>r.join(",")).join("\r\n")+"\r\n"],{type:"text/csv;charset=utf-8"}));
+    const a=document.createElement("a");
+    a.href=url;a.download="webwing-"+label+"-"+height+".csv";a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
+  }
+
+  const views = { receipt, summary, cash:ledger, events:activity, checks:controls };
   function render() {
     const s = current();
+    const showReceipt = !local && !!s.receipt;
+    el("views").querySelector("[data-view=receipt]").hidden = !showReceipt;
+    el("views").classList.toggle("hasReceipt",showReceipt);
+    if (!showReceipt && view === "receipt") view = "summary";
     const scope = session ? "Local wallet lab · Synthetic test USDC" : local ? "Local rehearsal · Synthetic test USDC" : "Base Sepolia · Testnet snapshot";
     el("scope").textContent = scope;
     el("stage").textContent = s.stage;
@@ -219,6 +280,16 @@
   }
   el("download").onclick=()=>{
     const s = current();
+    if (view === "receipt") {
+      const r = s.receipt;
+      const rows = [["chain_id","step","block","time_utc","transaction","fee_wei","test_usdc_received","test_usdc_approved","test_usdc_subscribed","finality"]];
+      const units = money(r.amount).replaceAll(",","");
+      for (const [step,title] of steps) {
+        const v = r.transactions[step];
+        rows.push([r.chainId,title,v.block,v.timestamp,v.hash,v.feeWei,step==="swap"?units:"",step==="approve"?units:"",step==="subscribe"?units:"",r.finality]);
+      }
+      return exportRows("first-subscription",r.transactions.subscribe.block,rows);
+    }
     const label = session ? "wallet-lab" : local ? s.id : "base-sepolia";
     const rows = [["scenario","chain_id","block","time_utc","item","test_usdc"]];
     function line(name, v) {
@@ -229,10 +300,7 @@
     line("Pool balance",s.cash.usdc);
     line("Difference",s.cash.difference);
     tranches.forEach((t,i)=>{line(t+" owed",s.info.owed[i]);line(t+" funded",s.info.funded[i])});
-    const url = URL.createObjectURL(new Blob([rows.map(r=>r.join(",")).join("\r\n")+"\r\n"],{type:"text/csv;charset=utf-8"}));
-    const a=document.createElement("a");
-    a.href=url;a.download="webwing-"+label+"-"+s.height+".csv";a.click();
-    setTimeout(()=>URL.revokeObjectURL(url),5000);
+    exportRows(label,s.height,rows);
   };
   el("refresh").onclick=async()=>{
     const b = el("refresh");
@@ -242,6 +310,7 @@
       if (!response.ok) throw Error();
       const data=await response.json();
       if (!data.checks?.length || data.pool!==current().pool) throw Error();
+      if (!session && live?.receipt && live.receipt.transactions.subscribe.hash!==data.receipt?.transactions.subscribe.hash) throw Error();
       if (session) {
         // A reset intentionally rewinds this local chain.
         if (data.chainId!==31337 || !data.local) throw Error();

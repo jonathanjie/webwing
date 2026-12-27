@@ -31,7 +31,29 @@ test("replay real receipts through all four branches and render every checkpoint
     await page.locator("[data-source=base]").click();
     assert.match(await page.locator("#scope").innerText(),/BASE SEPOLIA/i);
     assert.equal(await page.locator("#drill").isVisible(),false);
+    const receiptTab = page.locator("[data-view=receipt]");
+    if (await receiptTab.isVisible()) {
+      const receipt = await page.evaluate(()=>JSON.parse(document.getElementById("measurements").textContent).base.receipt);
+      assert.equal(await receiptTab.getAttribute("aria-pressed"),"true");
+      assert.match(await page.locator(".receiptSum").innerText(), /1,000\.00 test USDC/);
+      const hashes = Object.values(receipt.transactions).map(t=>t.hash);
+      assert.equal(hashes.length,6);
+      assert.deepEqual(await page.locator(".receiptTrail a").evaluateAll(links=>links.map(a=>a.href)),
+        hashes.map(hash=>"https://base-sepolia.blockscout.com/tx/"+hash));
+      for (const width of [320,390,720,810,1024,1440]) {
+        await page.setViewportSize({width,height:890});
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      }
+      const ready = page.waitForEvent("download");
+      await page.click("#download");
+      const file = await ready;
+      const lines = readFileSync(await file.path(),"utf8").trimEnd().split(/\r?\n/);
+      assert.equal(lines.length,7);
+      assert.deepEqual(lines.slice(1).map(line=>line.split(",")[4]),hashes);
+      assert.equal(lines.at(-1).split(",")[8],"1000.00");
+    }
     await page.getByRole("button",{name:"Local rehearsal"}).click();
+    assert.equal(await receiptTab.isVisible(),false);
   }
   for (const width of [320,390,660,768,960,1024,1440]) {
     await page.setViewportSize({width,height:890});
@@ -46,7 +68,7 @@ test("replay real receipts through all four branches and render every checkpoint
           select.value=point.value;
           select.dispatchEvent(new Event("change"));
           seen.add(point.value);
-          for (const tab of document.querySelectorAll("[data-view]")) {
+          for (const tab of document.querySelectorAll("[data-view]:not([hidden])")) {
             tab.click();
             if (document.documentElement.scrollWidth>innerWidth||!document.querySelector("#view h2")||
               document.getElementById("view").textContent.match(/undefined|NaN|USDT/)||
