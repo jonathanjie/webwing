@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { encodeFunctionData, erc20Abi, getAddress, keccak256, parseAbi, toHex, zeroHash } from "viem";
 import { cohortPoolAbi, eligibilityRegistryAbi } from "../../site/src/app/chain/abi.ts";
 import record from "../../deployments/testnet/84532.json" with { type: "json" };
+import plan from "../../deploy/settlement/plan.json" with { type: "json" };
+import first from "../../deployments/testnet/84532/first-subscription.json" with { type: "json" };
+import setup from "../../deployments/testnet/84532/settlement-setup.json" with { type: "json" };
 import { withReplica, localId } from "./replica.mjs";
 import { json, snapshot } from "./read.mjs";
 import { sum } from "./ledger.mjs";
@@ -25,7 +28,9 @@ const gov = parseAbi([
   "function cancel(bytes32)", "function execute(address,uint256,bytes,bytes32,bytes32) payable",
 ]);
 
-async function exercise({ client, rpc }) {
+const prepared = [first.subscriber, plan.gliderWallet, plan.fundingWallet];
+
+async function exercise({ client, rpc }, settlement) {
   const scenarios = [];
   const info = () => client.readContract({ address: pool, abi: cohortPoolAbi, functionName: "poolInfo" });
   const balance = account => client.readContract({ address: p.usdt, abi: erc20Abi, functionName: "balanceOf", args: [account] });
@@ -66,6 +71,63 @@ async function exercise({ client, rpc }) {
   }
 
   assert.equal(await balance(source), 1000000_000000n);
+  // Rebuild the prepared cohort on a separate snapshot of the offline deployment replica.
+  if (settlement) await branch(async () => {
+    const [kite, glider, flyer] = prepared;
+    const g = BigInt(plan.gliderUnits), f = BigInt(plan.flyerUnits), k = BigInt(first.amount);
+    assert.equal(k + g + f, cap);
+    const limit = holder => client.readContract({
+      address:p.usdt, abi:erc20Abi, functionName:"allowance", args:[holder,pool],
+    });
+    const checkpoint = async (id, title, stage, detail, alerts) => {
+      const s = await capture("issue-"+id, title, stage, alerts);
+      const [gliderCash, flyerCash, gliderApproval, flyerApproval, recipient] = await Promise.all([
+        balance(glider), balance(flyer), limit(glider), limit(flyer), balance(p.settlementRecipient),
+      ]);
+      assert.equal(gliderCash + flyerCash + s.cash.escrow + recipient, cap);
+      assert.equal(s.info.released, recipient);
+      scenarios.at(-1).settlement = { detail, gliderCash, flyerCash, gliderApproval, flyerApproval, recipient };
+      return s;
+    };
+    await warp(BigInt(Date.parse(first.transactions.subscribe.timestamp)/1000));
+    await send(eligibilityAdmin, registry, "setEligibilityBatch", prepared,
+      prepared.map(()=>p.deadline), prepared.map(address=>keccak256(address)));
+    await send(source,p.usdt,"transfer",kite,k);
+    await approve(kite,k);
+    await act(kite,"subscribe",k,false);
+    await warp(BigInt(Date.parse(setup.transactions.testEligibility.timestamp)/1000));
+    await send(source,p.usdt,"transfer",flyer,g+f);
+    await checkpoint("start","Simulated funding",0,"The original 1,000 subscription is reproduced locally. An additional 349,000 synthetic test USDC is available in the Flyer wallet.");
+    await send(flyer,p.usdt,"transfer",glider,g);
+    await checkpoint("split","Allocate test USDC",0,"The Flyer wallet sends 49,000 to the Glider wallet. The pool still holds only the first subscription.");
+    await approve(glider,g);
+    assert.equal(await limit(glider),g);
+    await checkpoint("approve-g","Approve Glider",0,"The Glider subscriber grants the pool permission to take exactly 49,000. No cash has moved to the pool yet.");
+    await act(glider,"subscribe",g,false);
+    assert.equal(await limit(glider),0n);
+    await checkpoint("glider","Accept Glider",0,"Glider joins Kite in escrow. The subscription consumes the full approval.");
+    await approve(flyer,f);
+    assert.equal(await limit(flyer),f);
+    await checkpoint("approve-f","Approve Flyer",0,"The Flyer subscriber approves exactly the remaining 300,000.");
+    await act(flyer,"subscribe",f,false);
+    assert.equal(await limit(flyer),0n);
+    const lock = await checkpoint("lock","Reach the target",2,"The pool now holds 350,000. New subscriptions close and issuance can begin.",["issuance"]);
+    await act(operator,"mintTokens",prepared);
+    const issued = await checkpoint("mint","Issue all three classes",2,"The operator issues all three classes. The cash stays in escrow.");
+    assert.deepEqual(issued.supply,[k,g,f]);
+    await act(operator,"proposeRelease",cap);
+    await checkpoint("propose","Propose release",2,"The operator proposes the full amount for the settlement recipient fixed at deployment.");
+    await act(authoriser,"approveRelease",1n);
+    await checkpoint("approve","Approve release",2,"A separate authoriser approves release 1. Approval alone leaves all funds in escrow.");
+    await act(operator,"executeRelease",1n);
+    await checkpoint("release","Transfer to recipient",2,"The operator transfers the full escrow balance to the recipient. The administrator must still confirm settlement.");
+    const valueDate = lock.info.lockedInAt;
+    await act(administrator,"confirmSettlement",valueDate,valueDate+BigInt(plan.termDays)*86400n);
+    const active = await checkpoint("confirm","Confirm settlement",4,"The administrator starts the 182-day term from lock-in. The ledger shows what is owed. Nothing has been funded for repayment yet.");
+    assert.deepEqual(active.info.owed,[0n,cap,12042815148n,17445546058n]);
+    assert.equal(sum(active.info.funded),0n);
+  });
+
   await send(eligibilityAdmin, registry, "setEligibilityBatch", holders,
     holders.map(() => p.latestSettlementTime + 365 * 86400), holders.map(a => keccak256(a)));
   await approve(source, 500000_000000n);
@@ -194,9 +256,10 @@ async function exercise({ client, rpc }) {
   return scenarios;
 }
 
-export function rehearse() {
+export function rehearse({ settlement = false } = {}) {
   return withReplica([source, ...holders, costPayee, operator, authoriser, administrator,
-    eligibilityAdmin, guardian, ratifier, proposer, canceller], exercise);
+    eligibilityAdmin, guardian, ratifier, proposer, canceller, ...(settlement ? prepared : [])],
+    replica => exercise(replica, settlement));
 }
 
 if (import.meta.main) console.log(json(await rehearse()));

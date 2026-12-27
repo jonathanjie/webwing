@@ -1,0 +1,11 @@
+{
+  "purpose": "Base Sepolia test-only funding and settlement rehearsal",
+  "chainId": 84532,
+  "forkBlock": 77272395,
+  "forkHash": "0x0a6de0ce89a252c0b91aecab0d9de3d0302cdbf8661e02e96fbd448705c95515",
+  "fundingWallet": "0x9F367b4fe75A07988Ad9Ae9353a0A1Fc3455Caf9",
+  "gliderWallet": "0x3C9881a4Feeaee3aEeb6959BE298f7C49E5A69c9",
+  "gliderUnits": "49000000000",
+  "flyerUnits": "300000000000",
+  "termDays": 182
+}

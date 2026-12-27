@@ -208,3 +208,28 @@ footer strong{color:var(--ink)}
  .receiptTrail li{grid-template-columns:18px 1fr;gap:4px 7px}
  .receiptTrail li span:last-child{grid-column:2}
 }
+.fundingAddress{margin-top:16px;padding:16px 18px;border-left:3px solid var(--capital);background:var(--capital-wash)}
+.fundingAddress .address{margin-top:8px;font-size:clamp(12px,1.2vw,15px);user-select:all}
+.fundingAddress .hint{color:var(--ink)}
+@media(max-width:850px){
+ .navrow:has(.bothRecords){display:block}
+ .bothRecords+.actions{justify-content:flex-end}
+ #views.bothRecords{justify-content:space-between;gap:6px}
+}
+@media(max-width:400px){
+ #views.bothRecords{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+ #views.bothRecords button{height:41px;line-height:39px;font-size:13px}
+}
+.receiptSum small,.row dd a{white-space:nowrap}
+.holders a{white-space:nowrap}
+@media(max-width:540px){
+ .holders,.holders tbody,.holders tr,.holders td{display:block}
+ .holders thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .holders tr{border-top:1px solid var(--rule);padding-block:8px}
+ .holders td{padding:3px 0;border:0;font-size:14px}
+ .holders td:first-child{font-weight:500;padding-bottom:5px}
+ .holders td[data-field]{display:flex;justify-content:space-between;gap:10px}
+ .holders td[data-field]::before{content:attr(data-field);color:var(--ink-soft)}
+}
+.openReplay{padding:15px 18px;background:var(--night-raised);border-radius:var(--radius);color:var(--ink-night)}
+.openReplay:hover{background:var(--action)}

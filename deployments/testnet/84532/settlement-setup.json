@@ -1,0 +1,50 @@
+{
+  "chainId": 84532,
+  "testnet": true,
+  "transactions": {
+    "subscriber02Gas": {
+      "hash": "0xe5edc11fbd7f3c6619e84395a4d3fb3e5a14190f04db3bae30bf3bddcf8bbcca",
+      "block": 77272310,
+      "blockHash": "0x65eb78ccb58b2a97ec8d4a191534c99607f2dc69863d0d26ccee41729ea53d44",
+      "timestamp": "2026-12-27T12:58:50.000Z",
+      "feeWei": "126000883144"
+    },
+    "subscriber03Gas": {
+      "hash": "0x6b9884536ffbb8562b24bac77998ae8e1532b494f48107fed7973a889344ea51",
+      "block": 77272328,
+      "blockHash": "0x71be60e0d7df706392fd6c042ac22b75a0f221d31bbdd09764d6a4ad2a098697",
+      "timestamp": "2026-12-27T12:58:54.000Z",
+      "feeWei": "126000928192"
+    },
+    "operatorGas": {
+      "hash": "0x7cf07d3e330a6a881cee28ac11af0bd3359a5a29c4cc58dc22bc75f845bb7bb0",
+      "block": 77272344,
+      "blockHash": "0xb6b09bf18f0b7f75c0971e8c407bb0bb4f52f28d5f2d15beb0210b82e9b440b2",
+      "timestamp": "2026-12-27T12:58:57.000Z",
+      "feeWei": "126000928192"
+    },
+    "authoriserGas": {
+      "hash": "0x71697e79a7068ea2e50860c0d38a59a1f4562a48e616eeea802bfc7ce5c4b905",
+      "block": 77272361,
+      "blockHash": "0xe5f266df580229607f9ee621db15cb5708eda5e33adc6dd6e044dc3a447ae9e3",
+      "timestamp": "2026-12-27T12:59:01.000Z",
+      "feeWei": "126000928192"
+    },
+    "administratorGas": {
+      "hash": "0x6f8b49bf2375aebc95cda04a6c2035158d3f33b3f67fb3a67aefe887cd62025a",
+      "block": 77272378,
+      "blockHash": "0x427674820fdfaf44b3b17aff1ee45b1ca762f275e658d7c0a5a4ef87aa444da4",
+      "timestamp": "2026-12-27T12:59:04.000Z",
+      "feeWei": "126000904939"
+    },
+    "testEligibility": {
+      "hash": "0x58781a6a68c7336be7a3a8f48ee5f867394b2ff2f7ae8761e8df5adfab337ebd",
+      "block": 77272395,
+      "blockHash": "0x0a6de0ce89a252c0b91aecab0d9de3d0302cdbf8661e02e96fbd448705c95515",
+      "timestamp": "2026-12-27T12:59:07.000Z",
+      "feeWei": "460459832583"
+    }
+  },
+  "gasPerWalletWei": "10000000000000",
+  "feeTotalWei": "1090464405242"
+}

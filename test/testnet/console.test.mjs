@@ -31,8 +31,33 @@ test("replay real receipts through all four branches and render every checkpoint
     await page.locator("[data-source=base]").click();
     assert.match(await page.locator("#scope").innerText(),/BASE SEPOLIA/i);
     assert.equal(await page.locator("#drill").isVisible(),false);
+    const setupTab = page.locator("[data-view=setup]");
+    if (await setupTab.isVisible()) {
+      const setup = await page.evaluate(()=>JSON.parse(document.getElementById("measurements").textContent).base.setup);
+      assert.equal(await setupTab.getAttribute("aria-pressed"),"true");
+      assert.equal(await page.locator(".holders tbody tr").count(),3);
+      const account = page.locator(".fundingAddress .address a");
+      const waiting = setup.needed!==null && BigInt(setup.needed)>0n;
+      assert.equal(await account.isVisible(),waiting);
+      if (waiting) assert.equal(await account.getAttribute("href"),"https://base-sepolia.blockscout.com/address/"+setup.fundingWallet);
+      const hashes = Object.values(setup.transactions).map(t=>t.hash);
+      assert.equal(hashes.length,6);
+      assert.deepEqual(await page.locator(".receiptTrail a").evaluateAll(links=>links.map(a=>a.href)),
+        hashes.map(hash=>"https://base-sepolia.blockscout.com/tx/"+hash));
+      for (const width of [320,390,401,540,550,720,810,1024,1440]) {
+        await page.setViewportSize({width,height:890});
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      }
+      const ready = page.waitForEvent("download");
+      await page.click("#download");
+      const lines = readFileSync(await (await ready).path(),"utf8").trimEnd().split(/\r?\n/);
+      assert.equal(lines.length,7);
+      assert.deepEqual(lines.slice(1).map(line=>line.split(",")[4]),hashes);
+      assert.equal(lines.at(-1).split(",")[6],"0");
+    }
     const receiptTab = page.locator("[data-view=receipt]");
     if (await receiptTab.isVisible()) {
+      if (await setupTab.isVisible()) await receiptTab.click();
       const receipt = await page.evaluate(()=>JSON.parse(document.getElementById("measurements").textContent).base.receipt);
       assert.equal(await receiptTab.getAttribute("aria-pressed"),"true");
       assert.match(await page.locator(".receiptSum").innerText(), /1,000\.00 test USDC/);
@@ -54,6 +79,37 @@ test("replay real receipts through all four branches and render every checkpoint
     }
     await page.getByRole("button",{name:"Local rehearsal"}).click();
     assert.equal(await receiptTab.isVisible(),false);
+    assert.equal(await setupTab.isVisible(),false);
+  }
+  const prepared = await page.locator("#path option").filter({hasText:"Cohort 1 settlement"}).count();
+  if (prepared) {
+    await page.click("[data-source=base]");
+    await page.click("[data-view=setup]");
+    await page.click("#replayIssue");
+    assert.equal(await page.locator("#path").inputValue(),"Cohort 1 settlement");
+    assert.equal(await page.locator("#scenario").inputValue(),"issue-start");
+    assert.equal(await page.locator("#scenario option").count(),11);
+    assert.match(await page.locator("#view").innerText(),/349,000/);
+    const states = await page.evaluate(()=>JSON.parse(document.getElementById("measurements").textContent).rehearsals.filter(s=>s.settlement));
+    assert.equal(states.length,11);
+    for (const [i,s] of states.entries()) {
+      assert.equal(s.local,true);
+      assert.equal(s.chainId,31337);
+      assert.equal(s.info.totalAccepted,i<3?"1000000000":i<5?"50000000000":"350000000000");
+      assert.equal(s.info.totalMinted,i<6?"0":"350000000000");
+      assert.equal(s.settlement.recipient,i<9?"0":"350000000000");
+      assert.equal(s.info.stage,i<5?0:i<10?2:4);
+      assert.equal(s.settlement.gliderApproval,i===2?"49000000000":"0");
+      assert.equal(s.settlement.flyerApproval,i===4?"300000000000":"0");
+      assert.equal(s.cash.difference,"0");
+      assert(s.checks.every(c=>c.ok));
+    }
+    await page.selectOption("#scenario","issue-confirm");
+    assert.match(await page.locator("#view").innerText(),/182-day/);
+    assert.equal(await page.locator("#next").isDisabled(),true);
+    await page.click("[data-source=base]");
+    assert.equal(await page.locator("[data-view=setup]").getAttribute("aria-pressed"),"true");
+    await page.click("[data-source=local]");
   }
   for (const width of [320,390,660,768,960,1024,1440]) {
     await page.setViewportSize({width,height:890});
@@ -80,7 +136,7 @@ test("replay real receipts through all four branches and render every checkpoint
       }
       return {count:seen.size,issues:issues.slice(0,8)};
     });
-    assert.equal(verified.count,23);
+    assert.equal(verified.count,prepared ? 34 : 23);
     assert.deepEqual(verified.issues,[],String(width));
   }
   await page.selectOption("#path","Full repayment");

@@ -43,6 +43,18 @@ FOUNDRY_TEST=deploy/capture forge test --network base \
 
 The capture reads the deployment block and checks the WebWing contracts and test USDC. It gives a local funding account a synthetic balance of 1,000,000 test USDC on the fork. Keep the generated `deployments/.stress/84532.json` out of version control. The lab uses the captured state and deployed code with a simulated clock. It starts from deployment, regardless of the public pool's current stage. Subsequent exercises run locally.
 
+## Review the settlement plan
+
+After the capture above, run this command to put the live snapshot and offline examples in one file.
+
+```sh
+node scripts/testnet/console.mjs --settlement --receipt --mode both
+```
+
+**Funding** displays Base Sepolia balances and verifies six [setup transactions](BASE-SEPOLIA.md#settlement-setup-and-funding). Choose **Rehearse issuance locally** to open **Cohort 1 settlement**. The eleven checkpoints reconstruct the first subscription, add synthetic funds to the test subscriber and show the ten remaining calls, including each approval. Compare **Overview** and **Ledger** before and after release. The recipient receives test USDC only when the operator executes the approved proposal. A separate confirmation starts the term.
+
+The simulator runs locally with the deployed code and an example clock. Its dates, transfers and token balances are simulations. Choose **Base Sepolia** to return to the dated public snapshot. The other four scenarios retain the original 23 checkpoints and use different illustrative allocations.
+
 ## Try the investor app
 
 ```sh

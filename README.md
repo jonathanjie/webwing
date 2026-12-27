@@ -33,6 +33,8 @@ The [Base Sepolia deployment](docs/contracts/BASE-SEPOLIA.md) uses test USDC on 
 
 The [first public subscription](docs/contracts/BASE-SEPOLIA.md#first-public-subscription) deposited 1,000 Circle test USDC into escrow. Run `node scripts/testnet/console.mjs --receipt` after `npm ci` to verify the public receipts and review the balances at acceptance.
 
+The [settlement setup](docs/contracts/BASE-SEPOLIA.md#settlement-setup-and-funding) covers the test wallets, public gas and eligibility receipts, and a local rehearsal of the remaining ten calls. Run `node scripts/testnet/console.mjs --settlement --receipt` for current funding and the first receipt.
+
 Use the [USDC wallet lab and testnet console](docs/contracts/TESTNET-LAB.md) to inspect the deployed pool, practise subscriptions with local accounts or step through 23 repayment and refund checkpoints. After `npm ci`, run `node scripts/testnet/console.mjs` to save a read-only Base Sepolia snapshot.
 
 The [stress test report and instructions](docs/contracts/STRESS-TESTS.md) cover the subscription deadline, batch issuance, transfer accounting and simultaneous claims. Start rehearsal batches at 64 holders and estimate each call before issuing.

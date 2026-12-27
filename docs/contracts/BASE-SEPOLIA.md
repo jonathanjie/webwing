@@ -54,6 +54,57 @@ FOUNDRY_TEST=deploy/subscription forge test --network base \
   --match-contract FirstSubscriptionTest -vv
 ```
 
+## Settlement setup and funding
+
+The [setup receipts](../../deployments/testnet/84532/settlement-setup.json) cover two subscribers and the three settlement roles. At [block 77,272,395](https://base-sepolia.blockscout.com/block/77272395) on 27 December 2026, the pool had accepted **1,000 of 350,000 Circle test USDC**. It held that amount in escrow, with no issuance or release. The five new gas transfers totaled 0.00005 test ETH. All six setup transactions together cost 0.000001090464405242 test ETH in fees.
+
+| Public transaction | Verified effect |
+| --- | --- |
+| [Flyer gas](https://base-sepolia.blockscout.com/tx/0xe5edc11fbd7f3c6619e84395a4d3fb3e5a14190f04db3bae30bf3bddcf8bbcca) | 0.00001 test ETH to the subscriber designated to receive test USDC |
+| [Glider gas](https://base-sepolia.blockscout.com/tx/0x6b9884536ffbb8562b24bac77998ae8e1532b494f48107fed7973a889344ea51) | 0.00001 test ETH to the second additional subscriber |
+| [Operator gas](https://base-sepolia.blockscout.com/tx/0x7cf07d3e330a6a881cee28ac11af0bd3359a5a29c4cc58dc22bc75f845bb7bb0) | 0.00001 test ETH for issuance, proposal and execution |
+| [Authoriser gas](https://base-sepolia.blockscout.com/tx/0x71697e79a7068ea2e50860c0d38a59a1f4562a48e616eeea802bfc7ce5c4b905) | 0.00001 test ETH for approval |
+| [Administrator gas](https://base-sepolia.blockscout.com/tx/0x6f8b49bf2375aebc95cda04a6c2035158d3f33b3f67fb3a67aefe887cd62025a) | 0.00001 test ETH for confirmation |
+| [Eligibility](https://base-sepolia.blockscout.com/tx/0x58781a6a68c7336be7a3a8f48ee5f867394b2ff2f7ae8761e8df5adfab337ebd) | Two synthetic subscriber references, expiring at 16:00 UTC on 10 January 2027 |
+
+### Check the outstanding amount
+
+Use Node 24 after `npm ci`. Both commands are read-only. The [checker](../../scripts/testnet/settlement.mjs) verifies the receipts against Base and PublicNode and compares the three holders, balances and approvals at one recent block. The console opens on **Funding**. Use **Export CSV** there for the six setup receipts, or **Receipt** for the original subscription.
+
+```sh
+node scripts/testnet/settlement.mjs
+node scripts/testnet/console.mjs --settlement --receipt
+```
+
+JSON amounts use six decimals for test USDC. `remaining` is room in the pool. `setup.needed` is the additional test cash required in the wallets for this [allocation](../../deploy/settlement/plan.json). A null value suspends that estimate because subscriptions closed or conditions changed. Review the current state before proceeding.
+
+The test team designated `0x9F367b4fe75A07988Ad9Ae9353a0A1Fc3455Caf9` as the [funding wallet](https://base-sepolia.blockscout.com/address/0x9F367b4fe75A07988Ad9Ae9353a0A1Fc3455Caf9) on **Base Sepolia only**. No real assets or public contributions are requested. **Never transfer USDC directly to the pool.** A direct token transfer creates no subscription and will appear as a cash discrepancy. Only a successful `subscribe` call adds to accepted principal.
+
+### Rehearse the remaining calls
+
+The [fork test](../../deploy/settlement/Settlement.t.sol) starts with the actual first deposit and all three eligible wallets at block 77,272,395. Only the missing 349,000 test USDC is added locally. No private key or public write is involved. With Forge 1.11.0 and the pinned submodule installed, run the tests from the repository root. The optional [trace checker](../../deploy/settlement/check-trace.mjs) compares the ten top-level calls, senders, contract inputs, transfers, issuance and settlement events with the plan.
+
+```sh
+git submodule update --init --recursive
+FOUNDRY_TEST=deploy/settlement forge test --network base \
+  --fork-url https://base-sepolia-rpc.publicnode.com --fork-block-number 77272395 \
+  --match-contract SettlementTest -vv
+FOUNDRY_TEST=deploy/settlement forge test --network base \
+  --fork-url https://base-sepolia-rpc.publicnode.com --fork-block-number 77272395 \
+  --match-contract SettlementTest --match-test testIssueReleaseAndConfirm -vvvv --json \
+  | node deploy/settlement/check-trace.mjs
+```
+
+| Rehearsal step | Expected result |
+| --- | --- |
+| Allocate the test cash | The funded wallet transfers 49,000 to Glider and retains 300,000 for Flyer. |
+| Subscribe twice | Each subscriber approves its exact amount and opts out of partial acceptance. Unused approvals return to zero. |
+| Issue | The operator mints 1,000 Kite, 49,000 Glider and 300,000 Flyer. The pool still holds 350,000. |
+| Release | The operator proposes the full amount. The authoriser approves the same proposal. The operator executes it. The [fixed recipient](https://base-sepolia.blockscout.com/address/0x4d1bc3b8660561E50ecD87aDB679c9Aa4316dDc2) receives 350,000. |
+| Confirm | The administrator confirms after the recipient balance is reconciled. The local example uses the lock-in timestamp and a 182-day term. The pool is active with no repayment deposits. |
+
+These results are simulated. Any public run must use the actual lock-in time and proposal ID from its own receipts. For an interactive reconstruction, use the [local rehearsal guide](TESTNET-LAB.md#review-the-settlement-plan).
+
 ## What was deployed
 
 The pool was created on 27 December 2026 at 10:19:13 UTC in block `77224423`. Four transactions deployed the library, timelock, eligibility registry and pool. The pool created Kite, Glider and Flyer in its constructor. All four transactions succeeded. They used 11,681,327 execution gas and cost 0.000070088987538364 test ETH in total, including data fees.

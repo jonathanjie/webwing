@@ -4,7 +4,9 @@
   const { base, rehearsals, lab, server } = JSON.parse(el("measurements").textContent);
   const byId = new Map(rehearsals.map(r => [r.id, r]));
   const beforeRelease = ["funding", "locked", "paused", "released"];
+  const settlementSteps = rehearsals.filter(r=>r.settlement).map(r=>r.id);
   const paths = {
+    ...(settlementSteps.length ? {"Cohort 1 settlement":settlementSteps} : {}),
     "Full repayment": [...beforeRelease, "active", "maturing", "instalment", "trade", "funded", "paid", "scheduled", "resolved"],
     "Missed target": ["funding", "closing", "missed", "refunds"],
     "Partial release": [...beforeRelease, "release-due", "failure", "partial", "recovered"],
@@ -38,7 +40,7 @@
   let live = base;
   let session = lab;
   let local = !base;
-  let view = base?.receipt ? "receipt" : "summary";
+  let view = base?.setup ? "setup" : base?.receipt ? "receipt" : "summary";
   let refreshError = "";
   const current = () => session || (local ? byId.get(el("scenario").value) : live);
 
@@ -101,6 +103,16 @@
     if (session) return heading("Local wallet lab", `<div class="headline">${s.checks.filter(c=>c.ok).length} of ${s.checks.length} checks passed</div>
       <p>These figures reflect the test wallets in your current session. Refresh after each action to see its effect on the pool.</p>
       <p>Resetting the lab restores the opening balances. Save a CSV first if you need a record.</p>`);
+    if (s.settlement) {
+      const r = s.settlement;
+      return heading("Local settlement rehearsal", `<div class="headline">${esc(s.title)}</div><p>${esc(r.detail)}</p>`) +
+        panel("Test wallets",`<table>
+        <thead><tr><th>Class</th><th>Balance</th><th>Approval</th></tr></thead>
+        <tbody><tr><td>Glider</td><td>${money(r.gliderCash)}</td><td>${money(r.gliderApproval)}</td></tr>
+        <tr><td>Flyer</td><td>${money(r.flyerCash)}</td><td>${money(r.flyerApproval)}</td></tr></tbody></table>
+        <dl>${row("Settlement recipient",money(r.recipient),"total")}</dl>
+        <p class="hint">Simulated test USDC only. No public transactions.</p>`,unit);
+    }
     if (s.local) return heading("Local rehearsal", `<div class="headline">${esc(s.title)}</div><p>${esc(descriptions[s.id])}</p>`);
     return heading("Base Sepolia · Read only", `<div class="headline">${s.checks.filter(c=>c.ok).length} of ${s.checks.length} checks passed</div>
       <p>Base and PublicNode agreed on the pool and USDC balance at block <b>${number(s.height)}</b>. This snapshot can change as later blocks arrive.</p>
@@ -116,7 +128,7 @@
       `<div class="track"><span style="width:${Math.max(0,Math.min(100,percent))}%"></span></div><div style="margin-top:6px">Target ${money(x.cap)}</div>`)}
       ${metric("Pool balance",money(s.cash.usdc),"Test USDC held on chain")}
       ${metric("Paid to holders",money(s.book.paid),number(s.book.counts.Claimed ?? 0)+" claims · excludes refunds")}</div>`;
-    return main + grid(balance(s)+issuance(s), dates(s)+note(s));
+    return main + grid(balance(s)+issuance(s), s.settlement ? note(s)+dates(s) : dates(s)+note(s));
   }
 
   const lines = [
@@ -176,6 +188,56 @@
     ["approve","Approve exact amount"],
     ["subscribe","Subscribe to escrow"],
   ];
+  function historyList(items,r) {
+    return `<ol class="receiptTrail">${items.map(([id,label],i)=>{
+      const item=r.transactions[id];
+      return `<li><span class="mono">${String(i+1).padStart(2,"0")}</span>
+        <div>${label}<small>Block ${number(item.block)}</small></div>
+        <span class="mono">${explorer("tx/"+item.hash,short(item.hash))}</span></li>`;
+    }).join("")}</ol>`;
+  }
+
+  const setupSteps = [
+    ["subscriber02Gas","Flyer subscriber gas"], ["subscriber03Gas","Glider subscriber gas"],
+    ["operatorGas","Operator gas"], ["authoriserGas","Authoriser gas"],
+    ["administratorGas","Administrator gas"], ["testEligibility","Enable both subscribers"],
+  ];
+
+  function setup(s) {
+    const r = s.setup;
+    const gap = r.needed == null ? null : BigInt(r.needed);
+    const amount = gap == null ? "" : `<div class="receiptSum">${money(gap)} <small>test USDC needed</small></div>`;
+    const details = gap == null
+      ? `<p class="hint">Check the latest pool record before taking any action. The funding estimate is unavailable.</p>`
+      : gap === 0n ? `<p class="hint">Check the wallet balances and subscription amounts before approval.</p>`
+      : `<div class="fundingAddress"><div class="eyebrow">Test subscriber · Base Sepolia only</div>
+        <div class="address">${explorer("address/"+r.fundingWallet,r.fundingWallet)}</div>
+        <p class="hint">Use ${explorer("address/"+r.asset,"Circle test USDC")} only. Recheck the balance before funding.
+        Sending USDC directly to the pool does not create a subscription.</p></div>`;
+    const need = panel("Funding status",`
+      ${amount}<p class="note">${esc(r.status)}</p>
+      <dl>${row("Pool target",money(s.info.cap))}
+      ${row("Accepted by the pool",money(s.info.totalAccepted))}
+      ${row("In escrow",money(s.cash.escrow))}
+      ${row("Subscription close",time(s.info.deadline))}</dl>${details}`,unit);
+    const allocation = panel("Subscriber balances",`<table class="holders">
+      <thead><tr><th>Plan</th><th>In wallet</th><th>Accepted</th><th>Target</th></tr></thead>
+      <tbody>${r.holders.map((h,i)=>`<tr><td>${explorer("address/"+h.address,labels[i])}</td><td data-field="In wallet">${money(h.cash)}</td><td data-field="Accepted">${money(h.accepted)}</td><td data-field="Target">${money(r.expected[i])}</td></tr>`).join("")}</tbody>
+    </table><p class="hint">The target column shows the plan for each class. Only accepted subscriptions count toward the pool target.</p>`,unit);
+    const final = { included:"Included",safe:"Safe",finalized:"Finalized" }[r.finality];
+    const badge = `<span class="mono good">✓ ${esc(final)}</span>`;
+    const trail = panel("Setup transactions",historyList(setupSteps,r)+`<p class="hint">Each wallet received ${esc(r.gasEach)} test ETH.
+      Total fees were ${esc(r.feeETH)} test ETH. Base and PublicNode agreed on all six receipts.</p>`,badge);
+    const stage = panel("Issuance and settlement",`<dl>
+      ${row("Tokens issued",money(s.info.totalMinted))}
+      ${row("USDC released",money(s.info.released))}
+      ${row("Settlement recipient",explorer("address/"+r.recipient,short(r.recipient)))}
+      ${row("Confirmed",BigInt(s.info.maturity)===0n ? "No" : "Yes")}
+      </dl><p class="hint">${BigInt(s.info.maturity)===0n ? "Full subscription enables issuance. Settlement requires a separate proposal, approval, release and confirmation." : "Maturity falls on "+ time(s.info.maturity)+"."}</p>`);
+    const drill = settlementSteps.length ? '<button type="button" class="openReplay" id="replayIssue">Rehearse issuance locally →</button>' : "";
+    return grid(need+allocation,trail+stage+drill);
+  }
+
   function receipt(s) {
     const r = s.receipt;
     const tx = r.transactions.subscribe;
@@ -204,13 +266,8 @@
         ${row("Pool tokens minted",number(r.atReceipt.minted))}
       </dl>
       <p class="hint">Issuance requires the full ${money(s.info.cap)} test USDC target. If funding falls short on ${time(s.info.deadline)}, the subscriber can claim a refund.</p>`);
-    const trail = panel("Transaction history", `<ol class="receiptTrail">${steps.map(([id,label],i)=>{
-      const item=r.transactions[id];
-      return `<li><span class="mono">${String(i+1).padStart(2,"0")}</span>
-        <div>${label}<small>Block ${number(item.block)}</small></div>
-        <span class="mono">${explorer("tx/"+item.hash,short(item.hash))}</span></li>`;
-    }).join("")}</ol>
-    <p class="hint">Each link opens the public receipt in Base Sepolia Blockscout.</p>`);
+    const trail = panel("Transaction history", historyList(steps,r)+
+      '<p class="hint">Each link opens the public receipt in Base Sepolia Blockscout.</p>');
     const cost = panel("Test ETH used",`<dl>
       ${row("USDC swap",esc(r.spentETH))}
       ${row("Network fees",esc(r.feeETH))}
@@ -224,13 +281,16 @@
     setTimeout(()=>URL.revokeObjectURL(url),5000);
   }
 
-  const views = { receipt, summary, cash:ledger, events:activity, checks:controls };
+  const views = { setup, receipt, summary, cash:ledger, events:activity, checks:controls };
   function render() {
     const s = current();
     const showReceipt = !local && !!s.receipt;
+    const showSetup = !local && !!s.setup;
+    el("views").querySelector("[data-view=setup]").hidden = !showSetup;
     el("views").querySelector("[data-view=receipt]").hidden = !showReceipt;
-    el("views").classList.toggle("hasReceipt",showReceipt);
-    if (!showReceipt && view === "receipt") view = "summary";
+    el("views").classList.toggle("hasReceipt",showReceipt || showSetup);
+    el("views").classList.toggle("bothRecords",showReceipt && showSetup);
+    if ((!showReceipt && view === "receipt") || (!showSetup && view === "setup")) view = "summary";
     const scope = session ? "Local wallet lab · Synthetic test USDC" : local ? "Local rehearsal · Synthetic test USDC" : "Base Sepolia · Testnet snapshot";
     el("scope").textContent = scope;
     el("stage").textContent = s.stage;
@@ -259,6 +319,16 @@
     el("jump").onclick = () => el("views").querySelector('[data-view="checks"]').click();
     el("alerts").innerHTML = s.alerts.map(a=>`<p class="${a.severity==="urgent" ? "urgent":""}">${esc(a.message)}</p>`).join("");
     el("view").innerHTML = views[view](s);
+    const start = el("replayIssue");
+    if (start) start.onclick=()=>{
+      el("path").selectedIndex=0;
+      fill();
+      local=true;
+      view="summary";
+      render();
+      el("scenario").focus();
+      el("drill").scrollIntoView({block:"start"});
+    };
     el("feedback").textContent = scope + ". " + (s.title || s.stage) + ". " + flag;
   }
 
@@ -269,9 +339,14 @@
   }
   if (byId.size) {
     for (const label of Object.keys(paths)) el("path").append(new Option(label,label));
-    fill("instalment");
+    fill(settlementSteps[0] || "instalment");
   }
-  document.querySelectorAll("[data-source]").forEach(b=>b.onclick=()=>{local=b.dataset.source==="local";render()});
+  document.querySelectorAll("[data-source]").forEach(b=>b.onclick=()=>{
+    const previous = local;
+    local = b.dataset.source==="local";
+    if (previous && !local && live?.setup) view="setup";
+    render();
+  });
   document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{view=b.dataset.view;render()});
   el("path").onchange=()=>{fill();render()};
   el("scenario").onchange=render;
@@ -280,6 +355,15 @@
   }
   el("download").onclick=()=>{
     const s = current();
+    if (view === "setup") {
+      const rows = [["chain_id","step","block","time_utc","transaction","fee_wei","gas_funding_wei","finality"]];
+      const r = s.setup;
+      for (const [id,label] of setupSteps) {
+        const t = r.transactions[id];
+        rows.push([r.chainId,label,t.block,t.timestamp,t.hash,t.feeWei,id==="testEligibility"?"0":r.gasPerWalletWei,r.finality]);
+      }
+      return exportRows("settlement-setup",r.transactions.testEligibility.block,rows);
+    }
     if (view === "receipt") {
       const r = s.receipt;
       const rows = [["chain_id","step","block","time_utc","transaction","fee_wei","test_usdc_received","test_usdc_approved","test_usdc_subscribed","finality"]];
@@ -296,6 +380,13 @@
       rows.push([label,s.chainId,s.height,new Date(Number(s.timestamp)*1000).toISOString(),name,money(v).replaceAll(",","").replace("−","-")]);
     }
     lines.forEach(([title,key,sign])=>line(title,BigInt(s.book[key])*BigInt(sign)));
+    if (s.settlement) {
+      line("Glider wallet",s.settlement.gliderCash);
+      line("Flyer wallet",s.settlement.flyerCash);
+      line("Glider approval",s.settlement.gliderApproval);
+      line("Flyer approval",s.settlement.flyerApproval);
+      line("Settlement recipient",s.settlement.recipient);
+    }
     line("Net cash",s.cash.expected);
     line("Pool balance",s.cash.usdc);
     line("Difference",s.cash.difference);
@@ -311,6 +402,8 @@
       const data=await response.json();
       if (!data.checks?.length || data.pool!==current().pool) throw Error();
       if (!session && live?.receipt && live.receipt.transactions.subscribe.hash!==data.receipt?.transactions.subscribe.hash) throw Error();
+      if (!session && live?.setup && (live.setup.fundingWallet!==data.setup?.fundingWallet ||
+        live.setup.transactions.testEligibility.hash!==data.setup?.transactions?.testEligibility?.hash)) throw Error();
       if (session) {
         // A reset intentionally rewinds this local chain.
         if (data.chainId!==31337 || !data.local) throw Error();
