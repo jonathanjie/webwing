@@ -1,0 +1,128 @@
+{
+  "network": "Tempo Moderato TESTNET",
+  "chainId": 42431,
+  "testnet": true,
+  "genesisHash": "0xba49153e6f3996a340f3fe3d69e7c0826b717ae672cb115cf0527cada0b78e9e",
+  "deployer": "0xc7343EdeE5B1fA2F32400AD320178DDBF112EE64",
+  "sourceCommit": "bb769bbb079dac6e533dc309d605cc72b21cc4d7",
+  "compiler": "0.8.28+commit.7893614a",
+  "constructorPatch": "deploy/tempo-moderato/constructors.patch",
+  "poolBlock": 51019071,
+  "poolTimestamp": "2026-12-27T09:51:44Z",
+  "parameters": {
+    "sanctionsList": "0x0000000000000000000000000000000000000000",
+    "usdt": "0x20c0000000000000000000000000000000000000",
+    "assetSymbol": "PathUSD",
+    "assetDecimals": 6,
+    "cap": "350000000000",
+    "minimum": "1000000000",
+    "tierFloors": [
+      "1000000000",
+      "25000000000",
+      "100000000000"
+    ],
+    "factors": [
+      "1058300524425836236",
+      "1072380529476360830",
+      "1086278049120021572"
+    ],
+    "floorFactor": "1034408043278860046",
+    "deadline": 1799596800,
+    "confirmationGrace": 2592000,
+    "latestSettlementTime": 1800806400,
+    "maxRecoveryCosts": "10500000000",
+    "settlementRecipient": "0xCa3dA780F4e75F7821a6E1b3058Cdff2737aD5f9",
+    "reconciliationAddress": "0xEB1e4938114D9437EaA287a3B8E554Eac6Bc51FD",
+    "tokenNamePrefix": "WebWing TEST ONLY SkyWeb",
+    "tokenSymbolPrefix": "WWTEST",
+    "timelockDelay": 172800,
+    "roles": {
+      "timelockProposers": [
+        "0xDA133c1a72302e487Ddd229Dcc78aeFCb9085149"
+      ],
+      "timelockCancellers": [
+        "0x5d957E713cdAf873671BeD1c440be6688C684347"
+      ],
+      "operator": "0x2040EAAbaD27dde3c003CA543e12641e3c4f702f",
+      "authoriser": "0x03478fF4291D565170494d85302EFeBf53056C30",
+      "administrator": "0x6ce80cb82852353aE468342DC25C106CE3A47bBE",
+      "guardian": "0x39f811AB66Ee6C35b23Cf79bAab709a8c7874E95",
+      "ratifier": "0x839619d71078eD9FdDFaa3b64cB018FCA8543fc2",
+      "recoveryAdmin": "0x515efcc245b71E29a0FC7F79239824b687Fa8c17",
+      "recoveryApprover": "0xA25013008961006e47Ba3de176908dF46b6a1848",
+      "eligibilityAdmin": "0xa0872Ba4d6C00cC86f0D2Fce12B9E38F35dE3888"
+    }
+  },
+  "contracts": {
+    "PoolControls": {
+      "address": "0x9789DD61B753cC76884d8f0697D01F57221465e6",
+      "transaction": "0x94e4947a711b708aa2bf339cc4d94fc51e5ab7aff58e62e84963a07d0adf89d7",
+      "block": 51019043,
+      "gasUsed": 5099319,
+      "inputHash": "0xd290188fd1276d47583b47b587d77aee196687fd39ec063c56c9e9ce682d1fd0",
+      "runtimeHash": "0x6ef0b6dfa1d5b92fcd5b61d76c7c615751f0ed9f566d6585846754441962fb1b",
+      "sourcify": "https://repo.sourcify.dev/42431/0x9789DD61B753cC76884d8f0697D01F57221465e6",
+      "tempoRuntimeMatch": "exact_match"
+    },
+    "CohortTimelock": {
+      "address": "0xED4ae26fDf39618dC527580A586308297eCb15D9",
+      "transaction": "0x7a437011ed96af8fd2d45850a8181656ab43f7b06e466cd7d18f32f495ddc8e7",
+      "block": 51019048,
+      "gasUsed": 8272146,
+      "inputHash": "0x45a17b5d19a58763f7964b577c936119a02195baaf0d57642d6a9f4cb0c7b78c",
+      "runtimeHash": "0x3b9c214608736c036ea25a69630ab028db4b6b28ff918d5a23cda25bc7eded04",
+      "sourcify": "https://repo.sourcify.dev/42431/0xED4ae26fDf39618dC527580A586308297eCb15D9",
+      "tempoRuntimeMatch": "exact_match"
+    },
+    "EligibilityRegistry": {
+      "address": "0xdBeB19109b1F50f2eB2Ba1FC138D64b0c2A8ada2",
+      "transaction": "0xda1762ee285fcf05c23836707addd274fddb9c22de28e71ab69fc24994813776",
+      "block": 51019052,
+      "gasUsed": 3564278,
+      "inputHash": "0xecbb863145856ea1fef4eda89dc48c4d58f1fe3906e98f59dfbfb59defba75fa",
+      "runtimeHash": "0xedb4a61bc3a18dab5ddf5446e2af0dc096817c094adb657ee7f159fb87eac58a",
+      "sourcify": "https://repo.sourcify.dev/42431/0xdBeB19109b1F50f2eB2Ba1FC138D64b0c2A8ada2",
+      "tempoRuntimeMatch": "exact_match"
+    },
+    "Kite": {
+      "address": "0x787cB8690dCA150b0be1368E09db9AadC0ac5721",
+      "transaction": "0xd42659e13e84747c2066ca0ad495fb44022dbe015354338b03cae32e288dc520",
+      "block": 51019057,
+      "gasUsed": 5903805,
+      "inputHash": "0xba36798e10d65a5af7883ba7c340cbae305c21c1e8a025e98f01db99a8994d64",
+      "runtimeHash": "0x5b83cbd9d0485cc9870325089309b0e7912d86c8ec73b6f350ec007f9deae97f",
+      "sourcify": "https://repo.sourcify.dev/42431/0x787cB8690dCA150b0be1368E09db9AadC0ac5721",
+      "tempoRuntimeMatch": "exact_match"
+    },
+    "Glider": {
+      "address": "0x71E03350d605B4b5b282FdEB1aF0a28a11Ba4BFB",
+      "transaction": "0xa2c3e510349fdff01038cb5028fcf621e548af951bcb08c4e11715defa378b4a",
+      "block": 51019061,
+      "gasUsed": 5903865,
+      "inputHash": "0x15e3a68ab27481886f57d9e8d05eef2590bc4e8b57d6ed49540f31313d90af94",
+      "runtimeHash": "0x42841ff5df60c8b8d4957f43e42c78d603edc299c98e0780e712f2aa7eb4cf49",
+      "sourcify": "https://repo.sourcify.dev/42431/0x71E03350d605B4b5b282FdEB1aF0a28a11Ba4BFB",
+      "tempoRuntimeMatch": "exact_match"
+    },
+    "Flyer": {
+      "address": "0xB87Fa43deC48dB0d51129DAaB715555651ed9F88",
+      "transaction": "0xa89016292fbb9dadce019d20880fa551640b9360bf9e9459ed09d90c7c9fbdc3",
+      "block": 51019066,
+      "gasUsed": 5903841,
+      "inputHash": "0x4643167bda5b0d2c4c9205b829a0dd3f12ac0c4b4386a2fd19efa97a4674dc7c",
+      "runtimeHash": "0xa2591666a87f29333c8aade1819a7622a6096d6f4d3b69748438ccfeac546c03",
+      "sourcify": "https://repo.sourcify.dev/42431/0xB87Fa43deC48dB0d51129DAaB715555651ed9F88",
+      "tempoRuntimeMatch": "exact_match"
+    },
+    "CohortPool": {
+      "address": "0x6Fa1Ac2F1b025c8a2Dd56a869c858Ffbb58925EC",
+      "transaction": "0xa376ff71e49b64221ccb39984eca183c80c63157ba90d09221c7a9324f503b3f",
+      "block": 51019071,
+      "gasUsed": 28344927,
+      "inputHash": "0x49273f0e2d00f57a808c2b1df31876246fa1526114e5dc5e64a9b8df2ec39511",
+      "runtimeHash": "0x8a7fee60ef7922998465e615ae114fc50ce9b85dc235c8df77c83dbb8e596711",
+      "sourcify": "https://repo.sourcify.dev/42431/0x6Fa1Ac2F1b025c8a2Dd56a869c858Ffbb58925EC",
+      "tempoRuntimeMatch": "match"
+    }
+  }
+}

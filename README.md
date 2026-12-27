@@ -27,6 +27,10 @@ The first sample cohort has a 350,000 USDT target, a six-month term and three il
 
 Read the [v0.5 white paper](docs/whitepaper/WebWing_White_Paper_v0.5.md) and [v0.5 litepaper](docs/whitepaper/WebWing_Litepaper_v0.5.md). Run `npm run papers:demo` after editing their sources, then review the PDFs under `site/public/papers/` before rebuilding. The older v0.4 files under `outputs/whitepaper/` and `docs/whitepaper/` are historical records. Their public download URLs now lead to retirement notices.
 
+## Public contract testnet
+
+The [Tempo Moderato deployment](docs/contracts/TEMPO-TESTNET.md) uses faucet-issued test PathUSD on chain 42431. It is separate from the wallet-free demo. [View the pool](https://tempo.com/explorer/address/0x6Fa1Ac2F1b025c8a2Dd56a869c858Ffbb58925EC/?chain=testnet) or [inspect the verified source](https://repo.sourcify.dev/42431/0x6Fa1Ac2F1b025c8a2Dd56a869c858Ffbb58925EC). Do not send funds to these addresses.
+
 ## Local contract development
 
 The contract sources are under `contracts/src`. Tests use Foundry, OpenZeppelin 5.6.1 from npm and the pinned forge-std submodule.

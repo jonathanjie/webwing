@@ -1,0 +1,35 @@
+--- a/contracts/src/CohortPool.sol
++++ b/contracts/src/CohortPool.sol
+@@ -79,3 +79,3 @@
+
+-    constructor(Config memory c, Roles memory r) EIP712("WebWing CohortPool", "1") {
++    constructor(Config memory c, Roles memory r, address[3] memory tokens_) EIP712("WebWing CohortPool", "1") {
+         if (
+@@ -115,7 +115,11 @@
+         for (uint8 i; i < 3; ++i) {
+-            pool.tokens[i] = address(
+-                new PoolToken(
+-                    string.concat(c.tokenNamePrefix, names[i]), string.concat(c.tokenSymbolPrefix, symbols[i]), i
+-                )
+-            );
++            // Test deployment on Moderato. Validate each predeployed class before binding it.
++            PoolToken classToken = PoolToken(tokens_[i]);
++            if (
++                block.chainid != 42431 || classToken.pool() != address(this) || classToken.cls() != i
++                    || classToken.decimals() != 6 || classToken.totalSupply() != 0
++                    || keccak256(bytes(classToken.name())) != keccak256(bytes(string.concat(c.tokenNamePrefix, names[i])))
++                    || keccak256(bytes(classToken.symbol())) != keccak256(bytes(string.concat(c.tokenSymbolPrefix, symbols[i])))
++            ) revert InvalidConfig();
++            pool.tokens[i] = tokens_[i];
+         }
+--- a/contracts/src/PoolToken.sol
++++ b/contracts/src/PoolToken.sol
+@@ -17,4 +17,6 @@
+
+-    constructor(string memory name_, string memory symbol_, uint8 cls_) ERC20(name_, symbol_) ERC20Permit(name_) {
+-        pool = msg.sender;
++    constructor(string memory name_, string memory symbol_, uint8 cls_, address pool_) ERC20(name_, symbol_) ERC20Permit(name_) {
++        // Test deployment on Moderato. The three tokens are created before their pool.
++        require(block.chainid == 42431 && pool_ != address(0) && pool_.code.length == 0);
++        pool = pool_;
+         cls = cls_;
